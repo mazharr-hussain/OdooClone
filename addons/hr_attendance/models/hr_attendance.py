@@ -614,7 +614,6 @@ class HrAttendance(models.Model):
                 expected_worked_hours = sum(
                     att.employee_id.resource_calendar_id.attendance_ids.filtered(
                         lambda a: a.dayofweek == str(check_in_datetime.weekday())
-                            and (not a.two_weeks_calendar or a.week_type == str(a.get_week_type(check_in_datetime.date())))
                     ).mapped("duration_hours")
                 )
 
