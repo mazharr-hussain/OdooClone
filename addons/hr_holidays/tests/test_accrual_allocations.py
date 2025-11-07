@@ -525,19 +525,11 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                     'hour_from': 8,
                     'hour_to': 12,
                     'dayofweek': str(index),
-                    'day_period': 'morning'
-                }))
-                attendances.append((0, 0, {
-                    'hour_from': 12,
-                    'hour_to': 13,
-                    'dayofweek': str(index),
-                    'day_period': 'lunch'
                 }))
                 attendances.append((0, 0, {
                     'hour_from': 13,
                     'hour_to': 17,
                     'dayofweek': str(index),
-                    'day_period': 'afternoon'
                 }))
             calendar_emp = self.env['resource.calendar'].create({
                 'name': '40 Hours',
@@ -2701,19 +2693,11 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                         'hour_from': 8,
                         'hour_to': 10,
                         'dayofweek': str(index),
-                        'day_period': 'morning'
-                    }),
-                    (0, 0, {
-                        'hour_from': 10,
-                        'hour_to': 11,
-                        'dayofweek': str(index),
-                        'day_period': 'lunch'
                     }),
                     (0, 0, {
                         'hour_from': 11,
                         'hour_to': 13,
                         'dayofweek': str(index),
-                        'day_period': 'afternoon'
                     })
                 ])
             calendar_emp = self.env['resource.calendar'].create({

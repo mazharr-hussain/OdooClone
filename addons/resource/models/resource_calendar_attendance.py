@@ -22,14 +22,13 @@ class ResourceCalendarAttendance(models.Model):
     hour_to = fields.Float(string='Work to', default=0, required=True)
     # For the hour duration, the compute function is used to compute the value
     # unambiguously, while the duration in days is computed for the default
-    # value based on the day_period but can be manually overridden.
+    # value but can be manually overridden.
     duration_hours = fields.Float(compute='_compute_duration_hours', inverse='_inverse_duration_hours', string='Duration (hours)', store=True, readonly=False)
     calendar_id = fields.Many2one("resource.calendar", string="Resource's Calendar", required=True, index=True, ondelete='cascade')
     day_period = fields.Selection([
         ('morning', 'Morning'),
-        ('lunch', 'Break'),
         ('afternoon', 'Afternoon'),
-        ('full_day', 'Full Day')], required=True, default='morning')
+        ('full_day', 'Full Day')], store=True, compute='_compute_day_period')
     display_type = fields.Selection([
         ('line_section', "Section")], default=False, help="Technical field for UX purpose.")
 
@@ -44,10 +43,23 @@ class ResourceCalendarAttendance(models.Model):
         # avoid wrong order
         self.hour_to = max(self.hour_to, self.hour_from)
 
+    @api.depends('duration_hours')
+    def _compute_day_period(self):
+        for attendance in self:
+            if attendance.duration_hours > (0.75 * attendance.calendar_id.hours_per_day):
+                attendance.day_period = 'full_day'
+            elif attendance.hour_from and attendance.hour_to:
+                if attendance.hour_from > 12 or (12 - attendance.hour_from <= attendance.hour_to - 12):
+                    attendance.day_period = 'afternoon'
+                else:
+                    attendance.day_period = 'morning'
+            else:
+                attendance.day_period = 'morning'
+
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_hours(self):
         for attendance in self.filtered('hour_to'):
-            attendance.duration_hours = (attendance.hour_to - attendance.hour_from) if attendance.day_period != 'lunch' else 0
+            attendance.duration_hours = attendance.hour_to - attendance.hour_from
 
     def _inverse_duration_hours(self):
         for attendance in self:
@@ -68,9 +80,8 @@ class ResourceCalendarAttendance(models.Model):
             'dayofweek': self.dayofweek,
             'hour_from': self.hour_from,
             'hour_to': self.hour_to,
-            'day_period': self.day_period,
             'display_type': self.display_type,
         }
 
     def _is_work_period(self):
-        return self.day_period != 'lunch' and not self.display_type
+        return not self.display_type

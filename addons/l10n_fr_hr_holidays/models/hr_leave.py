@@ -65,7 +65,7 @@ class HrLeave(models.Model):
             # Fetch the attendances we care about
             attendance_ids = self.resource_calendar_id.attendance_ids.filtered(lambda a:
                 a.dayofweek == date_from_dayofweek
-                and a.day_period != "lunch")
+            )
             if len(attendance_ids) == 2:
                 # The employee took the morning off on a day where he works the afternoon aswell
                 return (date_from, date_to)

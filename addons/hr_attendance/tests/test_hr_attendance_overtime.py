@@ -520,7 +520,7 @@ class TestHrAttendanceOvertime(HttpCase):
             'auto_check_out_tolerance': 1
         })
         self.jpn_employee.resource_calendar_id.tz = 'Asia/Tokyo'  # UTC+9
-        self.jpn_employee.resource_calendar_id.attendance_ids.filtered(lambda a: a.dayofweek == "4" and a.day_period in ["lunch", "afternoon"]).unlink()
+        self.jpn_employee.resource_calendar_id.attendance_ids.filtered(lambda a: a.dayofweek == "4" and a.day_period == "afternoon").unlink()
 
         attendances_jpn = self.env['hr.attendance'].create([
             {

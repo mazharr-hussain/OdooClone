@@ -243,7 +243,6 @@ class ResourceCalendar(models.Model):
             Domain(domain or Domain.TRUE),
             Domain('calendar_id', '=', self.id),
             Domain('display_type', '=', False),
-            Domain('day_period', '!=' if not lunch else '=', 'lunch'),
         ])
 
         attendances = self.env['resource.calendar.attendance'].search(domain)
@@ -276,10 +275,15 @@ class ResourceCalendar(models.Model):
         base_result = []
         for day in days:
             attendances = attendances_per_day[day.weekday()]
-            for attendance in attendances:
-                day_from = datetime.combine(day, float_to_time(attendance.hour_from))
-                day_to = datetime.combine(day, float_to_time(attendance.hour_to))
-                base_result.append((day_from, day_to, attendance))
+            for i in range(len(attendances)):
+                if lunch and i != (len(attendances) - 1):
+                    day_from = datetime.combine(day, float_to_time(attendances[i].hour_to))
+                    day_to = datetime.combine(day, float_to_time(attendances[i + 1].hour_from))
+                    base_result.append((day_from, day_to, self.env['resource.calendar.attendance']))
+                elif not lunch:
+                    day_from = datetime.combine(day, float_to_time(attendances[i].hour_from))
+                    day_to = datetime.combine(day, float_to_time(attendances[i].hour_to))
+                    base_result.append((day_from, day_to, attendances[i]))
 
         # Copy the result localized once per necessary timezone
         # Strictly speaking comparing start_dt < time or start_dt.astimezone(tz) < time
@@ -586,9 +590,7 @@ class ResourceCalendar(models.Model):
         return hour_per_week / number_of_days if number_of_days else 0
 
     def _get_global_attendances(self):
-        return self.attendance_ids.filtered(lambda attendance:
-            attendance.day_period != 'lunch'
-            and not attendance.display_type)
+        return self.attendance_ids.filtered(lambda attendance: not attendance.display_type)
 
     def _get_unusual_days(self, start_dt, end_dt, company_id=False):
         if not self:
@@ -619,27 +621,21 @@ class ResourceCalendar(models.Model):
                     'dayofweek': attendance.dayofweek,
                     'hour_from': attendance.hour_from,
                     'hour_to': attendance.hour_to,
-                    'day_period': attendance.day_period,
                     'display_type': attendance.display_type,
                 })
                 for attendance in attendances
             ]
         return [
-            Command.create({'dayofweek': '0', 'hour_from': 8, 'hour_to': 12, 'day_period': 'morning'}),
-            Command.create({'dayofweek': '0', 'hour_from': 12, 'hour_to': 13, 'day_period': 'lunch'}),
-            Command.create({'dayofweek': '0', 'hour_from': 13, 'hour_to': 17, 'day_period': 'afternoon'}),
-            Command.create({'dayofweek': '1', 'hour_from': 8, 'hour_to': 12, 'day_period': 'morning'}),
-            Command.create({'dayofweek': '1', 'hour_from': 12, 'hour_to': 13, 'day_period': 'lunch'}),
-            Command.create({'dayofweek': '1', 'hour_from': 13, 'hour_to': 17, 'day_period': 'afternoon'}),
-            Command.create({'dayofweek': '2', 'hour_from': 8, 'hour_to': 12, 'day_period': 'morning'}),
-            Command.create({'dayofweek': '2', 'hour_from': 12, 'hour_to': 13, 'day_period': 'lunch'}),
-            Command.create({'dayofweek': '2', 'hour_from': 13, 'hour_to': 17, 'day_period': 'afternoon'}),
-            Command.create({'dayofweek': '3', 'hour_from': 8, 'hour_to': 12, 'day_period': 'morning'}),
-            Command.create({'dayofweek': '3', 'hour_from': 12, 'hour_to': 13, 'day_period': 'lunch'}),
-            Command.create({'dayofweek': '3', 'hour_from': 13, 'hour_to': 17, 'day_period': 'afternoon'}),
-            Command.create({'dayofweek': '4', 'hour_from': 8, 'hour_to': 12, 'day_period': 'morning'}),
-            Command.create({'dayofweek': '4', 'hour_from': 12, 'hour_to': 13, 'day_period': 'lunch'}),
-            Command.create({'dayofweek': '4', 'hour_from': 13, 'hour_to': 17, 'day_period': 'afternoon'}),
+            Command.create({'dayofweek': '0', 'hour_from': 8, 'hour_to': 12}),
+            Command.create({'dayofweek': '0', 'hour_from': 13, 'hour_to': 17}),
+            Command.create({'dayofweek': '1', 'hour_from': 8, 'hour_to': 12}),
+            Command.create({'dayofweek': '1', 'hour_from': 13, 'hour_to': 17}),
+            Command.create({'dayofweek': '2', 'hour_from': 8, 'hour_to': 12}),
+            Command.create({'dayofweek': '2', 'hour_from': 13, 'hour_to': 17}),
+            Command.create({'dayofweek': '3', 'hour_from': 8, 'hour_to': 12}),
+            Command.create({'dayofweek': '3', 'hour_from': 13, 'hour_to': 17}),
+            Command.create({'dayofweek': '4', 'hour_from': 8, 'hour_to': 12}),
+            Command.create({'dayofweek': '4', 'hour_from': 13, 'hour_to': 17}),
         ]
 
     # --------------------------------------------------
@@ -814,7 +810,6 @@ class ResourceCalendar(models.Model):
         domain = [
             ('calendar_id', '=', self.id),
             ('display_type', '=', False),
-            ('day_period', '!=', 'lunch'),
         ]
 
         init_attendances = self.env['resource.calendar.attendance']._read_group(domain=domain,
