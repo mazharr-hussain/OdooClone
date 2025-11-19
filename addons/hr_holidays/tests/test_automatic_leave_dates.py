@@ -135,16 +135,16 @@ class TestAutomaticLeaveDates(TestHrHolidaysCommon):
             leave_form.request_date_to_period = 'am'
 
             leave_form.save()  # need to be saved to have access to record
-            self.assertEqual(leave_form.record.number_of_days, 1)
-            self.assertEqual(leave_form.record.number_of_hours, 8)
+            self.assertEqual(leave_form.record.number_of_days, .5)
+            self.assertEqual(leave_form.record.number_of_hours, 4)
 
             # Ask for afternoon
             leave_form.request_date_from_period = 'pm'
             leave_form.request_date_to_period = 'pm'
 
             leave_form.save()  # need to be saved to have access to record
-            self.assertEqual(leave_form.record.number_of_days, 0)
-            self.assertEqual(leave_form.record.number_of_hours, 0)
+            self.assertEqual(leave_form.record.number_of_days, .5)
+            self.assertEqual(leave_form.record.number_of_hours, 4)
 
     def test_attendance_full_day(self):
         calendar = self.env["resource.calendar"].create({
@@ -195,10 +195,7 @@ class TestAutomaticLeaveDates(TestHrHolidaysCommon):
             "attendance_ids": [
                 Command.clear(),
                 Command.create({
-                    "duration_hours": 5,  # hour_from: 7, hour_to: 12
-                    "dayofweek": "0"}),
-                Command.create({
-                    "duration_hours": 3,  # hour_from: 12, hour_to: 15
+                    "duration_hours": 8,
                     "dayofweek": "0"}),
             ],
         })
@@ -217,9 +214,9 @@ class TestAutomaticLeaveDates(TestHrHolidaysCommon):
 
             leave_form.save()  # need to be saved to have access to record
             self.assertEqual(leave_form.record.number_of_days, 0.5)
-            self.assertEqual(leave_form.record.number_of_hours, 5)
+            self.assertEqual(leave_form.record.number_of_hours, 4)
             # dates are checked in UTC that why -2
-            self.assertEqual(leave_form.record.date_from, datetime(2019, 9, 2, 5, 0, 0))
+            self.assertEqual(leave_form.record.date_from, datetime(2019, 9, 2, 6, 0, 0))
             self.assertEqual(leave_form.record.date_to, datetime(2019, 9, 2, 10, 0, 0))
 
             # Ask for afternoon
@@ -228,10 +225,10 @@ class TestAutomaticLeaveDates(TestHrHolidaysCommon):
 
             leave_form.save()  # need to be saved to have access to record
             self.assertEqual(leave_form.record.number_of_days, 0.5)
-            self.assertEqual(leave_form.record.number_of_hours, 3)
+            self.assertEqual(leave_form.record.number_of_hours, 4)
             # dates are checked in UTC that why -2
             self.assertEqual(leave_form.record.date_from, datetime(2019, 9, 2, 10, 0, 0))
-            self.assertEqual(leave_form.record.date_to, datetime(2019, 9, 2, 13, 0, 0))
+            self.assertEqual(leave_form.record.date_to, datetime(2019, 9, 2, 14, 0, 0))
 
     def test_attendance_based_on_duration_full_day(self):
         calendar = self.env["resource.calendar"].create({

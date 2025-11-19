@@ -276,14 +276,19 @@ class ResourceCalendar(models.Model):
         for day in days:
             attendances = attendances_per_day[day.weekday()]
             for i in range(len(attendances)):
-                if lunch and i != (len(attendances) - 1):
-                    day_from = datetime.combine(day, float_to_time(attendances[i].hour_to))
+                attendance = attendances[i]
+                if attendance.duration_based:
+                    day_from = datetime.combine(day, float_to_time(12 - attendance.duration_hours / 2))
+                    day_to = datetime.combine(day, float_to_time(12 + attendance.duration_hours / 2))
+                    base_result.append((day_from, day_to, attendance))
+                elif lunch and i != (len(attendances) - 1):
+                    day_from = datetime.combine(day, float_to_time(attendance.hour_to))
                     day_to = datetime.combine(day, float_to_time(attendances[i + 1].hour_from))
                     base_result.append((day_from, day_to, self.env['resource.calendar.attendance']))
                 elif not lunch:
-                    day_from = datetime.combine(day, float_to_time(attendances[i].hour_from))
-                    day_to = datetime.combine(day, float_to_time(attendances[i].hour_to))
-                    base_result.append((day_from, day_to, attendances[i]))
+                    day_from = datetime.combine(day, float_to_time(attendance.hour_from))
+                    day_to = datetime.combine(day, float_to_time(attendance.hour_to))
+                    base_result.append((day_from, day_to, attendance))
 
         # Copy the result localized once per necessary timezone
         # Strictly speaking comparing start_dt < time or start_dt.astimezone(tz) < time
@@ -495,10 +500,18 @@ class ResourceCalendar(models.Model):
         """ attendance_ids correspond to attendance of a week,
             will check for each day of week that there are no superimpose. """
         result = []
+        hours_based_weekdays = set()
+        duration_based_weekdays = set()
         for attendance in attendance_ids:
-            # 0.000001 is added to each start hour to avoid to detect two contiguous intervals as superimposing.
-            # Indeed Intervals function will join 2 intervals with the start and stop hour corresponding.
-            result.append((int(attendance.dayofweek) * 24 + attendance.hour_from + 0.000001, int(attendance.dayofweek) * 24 + attendance.hour_to, attendance))
+            if attendance.duration_based and attendance.dayofweek in hours_based_weekdays or not attendance.duration_based and attendance.dayofweek in duration_based_weekdays:
+                raise ValidationError(self.env._("You cannot define hours and duration based attendances for the same day."))
+            if attendance.duration_based:
+                duration_based_weekdays.add(attendance.dayofweek)
+            else:
+                hours_based_weekdays.add(attendance.dayofweek)
+                # 0.000001 is added to each start hour to avoid to detect two contiguous intervals as superimposing.
+                # Indeed Intervals function will join 2 intervals with the start and stop hour corresponding.
+                result.append((int(attendance.dayofweek) * 24 + attendance.hour_from + 0.000001, int(attendance.dayofweek) * 24 + attendance.hour_to, attendance))
 
         if len(Intervals(result)) != len(result):
             raise ValidationError(self.env._("Attendances can't overlap."))
@@ -515,18 +528,21 @@ class ResourceCalendar(models.Model):
         """
         day_hours = defaultdict(float)
         day_days = defaultdict(float)
-        for start, stop, meta in attendance_intervals:
+        for start, stop, _ in attendance_intervals:
             # If the interval covers only a part of the original attendance, we
             # take durations in days proportionally to what is left of the interval.
             interval_hours = (stop - start).total_seconds() / 3600
             day_hours[start.date()] += interval_hours
-            if len(self) == 1 and self.flexible_hours:
-                day_days[start.date()] += interval_hours / self.hours_per_day if self.hours_per_day else 0
+
+        for day, hours in day_hours.items():
+            if len(self) == 1 and (self.is_duration_based_on_date(day) or self.flexible_hours):
+                if self.flexible_hours:
+                    hours_per_day = self.hours_per_day
+                else:
+                    hours_per_day = self._get_duration_based_work_hours_on_date(day)
+                day_days[start.date()] += hours / hours_per_day if hours_per_day else 0
             else:
-                duration_days = meta.mapped(
-                    lambda att: 0.5 if att.duration_hours <= att.calendar_id.hours_per_day * 3 / 4 else 1
-                )
-                day_days[start.date()] += sum(duration_days) * interval_hours / sum(meta.mapped('duration_hours'))
+                day_days[day] = 0.5 if hours <= self.hours_per_day * 3 / 4 else 1
 
         return {
             # Round the number of days to the closest 16th of a day.
@@ -580,7 +596,10 @@ class ResourceCalendar(models.Model):
         self.ensure_one()
         hour_count = 0.0
         for attendance in self._get_global_attendances():
-            hour_count += attendance.hour_to - attendance.hour_from
+            if attendance.duration_based:
+                hour_count += attendance.duration_hours
+            else:
+                hour_count += attendance.hour_to - attendance.hour_from
         return hour_count
 
     def _get_hours_per_day(self):
@@ -789,6 +808,13 @@ class ResourceCalendar(models.Model):
         dayofweek = str(date.weekday())
         return working_days[dayofweek]
 
+    def is_duration_based_on_date(self, date):
+        self.ensure_one()
+        return any(att.duration_based for att in self.attendance_ids.filtered(lambda a: int(a.dayofweek) == date.weekday()))
+
+    def _get_duration_based_work_hours_on_date(self, date):
+        return sum(self.attendance_ids.filtered(lambda a: int(a.dayofweek) == date.weekday()).mapped('duration_hours'))
+
     def _get_hours_for_date(self, target_date, day_period=None):
         """
         An instance method on a calendar to get the start and end float hours for a given date.
@@ -800,9 +826,13 @@ class ResourceCalendar(models.Model):
         if not target_date:
             err = "Target Date cannot be empty"
             raise ValueError(err)
-        if self.flexible_hours:
+        if self.flexible_hours or self.is_duration_based_on_date(target_date):
             # Quick calculation to center flexible hours around 12PM midday
-            datetimes = [12.0 - self.hours_per_day / 2.0, 12.0, 12.0 + self.hours_per_day / 2.0]
+            if self.flexible_hours:
+                hours_day = self.hours_per_day
+            else:
+                hours_day = self._get_duration_based_work_hours_on_date(target_date)
+            datetimes = [12.0 - hours_day / 2.0, 12.0, 12.0 + hours_day / 2.0]
             if day_period:
                 return (datetimes[0], datetimes[1]) if day_period == 'morning' else (datetimes[1], datetimes[2])
             return (datetimes[0], datetimes[2])

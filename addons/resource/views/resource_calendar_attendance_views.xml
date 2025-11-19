@@ -8,7 +8,7 @@
                 <field name="display_type" column_invisible="True"/>
                 <field name="dayofweek"/>
                 <field name="day_period" optional="hidden"/>
-                <field name="duration_hours" force_save="1"/>
+                <field name="duration_hours" sum="Hours per Week" force_save="1" widget="float_time"/>
                 <field name="hour_from" widget="float_time"/>
                 <field name="hour_to" widget="float_time"/>
             </list>

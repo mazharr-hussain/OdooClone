@@ -23,8 +23,9 @@ class ResourceCalendarAttendance(models.Model):
     # For the hour duration, the compute function is used to compute the value
     # unambiguously, while the duration in days is computed for the default
     # value but can be manually overridden.
-    duration_hours = fields.Float(compute='_compute_duration_hours', inverse='_inverse_duration_hours', string='Duration (hours)', store=True, readonly=False)
+    duration_hours = fields.Float(compute='_compute_duration_hours', string='Hours', store=True, readonly=False)
     calendar_id = fields.Many2one("resource.calendar", string="Resource's Calendar", required=True, index=True, ondelete='cascade')
+    duration_based = fields.Boolean(compute='_compute_duration_based', search='_search_duration_based')
     day_period = fields.Selection([
         ('morning', 'Morning'),
         ('afternoon', 'Afternoon'),
@@ -32,21 +33,51 @@ class ResourceCalendarAttendance(models.Model):
     display_type = fields.Selection([
         ('line_section', "Section")], default=False, help="Technical field for UX purpose.")
 
-    @api.onchange('hour_from', 'hour_to')
-    def _onchange_hours(self):
+    @api.onchange('hour_from')
+    def _onchange_hour_from(self):
         # avoid negative or after midnight
         self.hour_from = min(self.hour_from, 23.99)
         self.hour_from = max(self.hour_from, 0.0)
+
+    @api.onchange('hour_to')
+    def _onchange_hour_to(self):
+        # avoid negative or after midnight
         self.hour_to = min(self.hour_to, 24)
         self.hour_to = max(self.hour_to, 0.0)
+
+        if self.hour_from != 0.0 and self.hour_to == 0.0:
+            self.hour_from = 0.0
 
         # avoid wrong order
         self.hour_to = max(self.hour_to, self.hour_from)
 
-    @api.depends('duration_hours')
+    @api.onchange('duration_hours')
+    def _onchange_duration_hours(self):
+        self.duration_hours = min(self.duration_hours, 24)
+        if self.hour_from or self.hour_to:
+            if self.hour_from + self.duration_hours > 24:
+                self.hour_from = 24 - self.duration_hours
+                self.hour_to = 24
+            else:
+                self.hour_to = self.hour_from + self.duration_hours
+
+    @api.depends('hour_from', 'hour_to')
+    def _compute_duration_based(self):
+        for attendance in self:
+            attendance.duration_based = attendance.hour_from == attendance.hour_to == 0
+
+    def _search_duration_based(self, operator, value):
+        if operator not in ('=', '!=') or value not in (True, False):
+            return NotImplemented
+        if (operator == '=' and value) or (operator == '!=' and not value):
+            return [('hour_from', '=', '0'), ('hour_to', '=', '0')]
+        else:
+            return ['|', ('hour_from', '!=', '0'), ('hour_to', '!=', '0')]
+
+    @api.depends('duration_hours', 'hour_from', 'hour_to')
     def _compute_day_period(self):
         for attendance in self:
-            if attendance.duration_hours > (0.75 * attendance.calendar_id.hours_per_day):
+            if attendance.duration_hours > (0.75 * attendance.calendar_id.hours_per_day) or (not attendance.hour_from and not attendance.hour_to):
                 attendance.day_period = 'full_day'
             elif attendance.hour_from and attendance.hour_to:
                 if attendance.hour_from > 12 or (12 - attendance.hour_from <= attendance.hour_to - 12):
@@ -58,21 +89,8 @@ class ResourceCalendarAttendance(models.Model):
 
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_hours(self):
-        for attendance in self.filtered('hour_to'):
-            attendance.duration_hours = attendance.hour_to - attendance.hour_from
-
-    def _inverse_duration_hours(self):
-        for attendance in self:
-            if attendance.day_period == 'full_day':
-                period_duration = attendance.duration_hours / 2
-                attendance.hour_to = 12 + period_duration
-                attendance.hour_from = 12 - period_duration
-            elif attendance.day_period == 'morning':
-                attendance.hour_to = 12
-                attendance.hour_from = 12 - attendance.duration_hours
-            elif attendance.day_period == 'afternoon':
-                attendance.hour_to = 12 + attendance.duration_hours
-                attendance.hour_from = 12
+        for attendance in self.filtered(lambda att: att.hour_from or att.hour_to):
+            attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
 
     def _copy_attendance_vals(self):
         self.ensure_one()
