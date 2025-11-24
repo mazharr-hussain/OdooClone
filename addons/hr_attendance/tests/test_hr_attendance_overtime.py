@@ -113,19 +113,13 @@ class TestHrAttendanceOvertime(HttpCase):
             'contract_date_start': date(2030, 1, 1),
         })
 
-        cls.calendar_flex_40h = cls.env['resource.calendar'].create({
-            'name': 'Flexible 40 hours/week',
-            'company_id': cls.company.id,
-            'hours_per_day': 8,
-            'flexible_hours': True,
-            'full_time_required_hours': 40,
-        })
-
         cls.flexible_employee = cls.env['hr.employee'].create({
             'name': 'Flexi',
             'company_id': cls.company.id,
             'tz': 'UTC',
-            'resource_calendar_id': cls.calendar_flex_40h.id,
+            'resource_calendar_id': False,
+            'hours_per_week': 40,
+            'hours_per_day': 8,
             'date_version': date(2020, 1, 1),
             'contract_date_start': date(2020, 1, 1),
             'ruleset_id': cls.ruleset.id
@@ -717,7 +711,11 @@ class TestHrAttendanceOvertime(HttpCase):
         Fully flexible resources should not have any overtime. """
 
         # take the flexible resource and set the resource calendar to a fully flexible one
-        self.flexible_employee.resource_calendar_id = False
+        self.flexible_employee.write({
+            'resource_calendar_id': False,
+            'hours_per_week': 0,
+            'hours_per_day': 0,
+        })
 
         # 1) 8:00 - 16:00 should contain 0 hours of overtime
         attendance = self.env['hr.attendance'].create({

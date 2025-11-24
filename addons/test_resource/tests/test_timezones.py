@@ -201,20 +201,15 @@ class TestTimezones(TestResourceCommon):
         The standard 8 - 17 leave should be converted to a whole day leave interval for the flexible resource.
         """
 
-        flexible_calendar = self.env['resource.calendar'].create({
-            'name': 'Flex Calendar',
-            'tz': 'UTC',
-            'flexible_hours': True,
-            'full_time_required_hours': 40,
-            'hours_per_day': 8,
-        })
         flex_resource = self.env['resource.resource'].create({
             'name': 'Test FlexResource',
-            'calendar_id': flexible_calendar.id,
+            'calendar_id': False,
+            'hours_per_week': 40,
+            'hours_per_day': 8,
+            'tz': 'UTC',
         })
         self.env['resource.calendar.leaves'].create({
             'name': 'Standard Time Off',
-            'calendar_id': flexible_calendar.id,
             'resource_id': flex_resource.id,
             'date_from': '2025-03-07 08:00:00',
             'date_to': '2025-03-07 17:00:00',
@@ -223,7 +218,7 @@ class TestTimezones(TestResourceCommon):
         start_dt = datetime(2025, 3, 7, 8, 0, 0, tzinfo=UTC)
         end_dt = datetime(2025, 3, 7, 16, 00, 00, 00, tzinfo=UTC)
 
-        intervals = flexible_calendar._leave_intervals_batch(start_dt, end_dt, [flex_resource])
+        intervals = self.env['resource.calendar']._leave_intervals_batch(start_dt, end_dt, [flex_resource])
         intervals_list = list(intervals[flex_resource.id])
         self.assertEqual(len(intervals_list), 1, "There should be one leave interval")
         interval = intervals_list[0]

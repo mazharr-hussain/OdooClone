@@ -1669,13 +1669,9 @@ class HrLeave(models.Model):
         If there are no attendances on the exact days of the request, return
         the earliest hour_from and latest hour_to that exist in the schedule.
         """
-        calendar = self.resource_calendar_id
-        if not calendar:
-            return (0, 24)
-        calendar.ensure_one()
 
-        hour_from, _ = calendar._get_hours_for_date(request_date_from, day_period)
-        _, hour_to = calendar._get_hours_for_date(request_date_to, day_period)
+        hour_from, _ = self.employee_id.sudo()._get_hours_for_date(request_date_from, day_period)
+        _, hour_to = self.employee_id.sudo()._get_hours_for_date(request_date_to, day_period)
 
         return (hour_from, hour_to)
 

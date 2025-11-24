@@ -94,22 +94,22 @@ class HrVersion(models.Model):
     def _get_attendance_intervals(self, start_dt, end_dt):
         assert start_dt.tzinfo and end_dt.tzinfo, "function expects localized date"
         # {resource: intervals}
-        employees_by_calendar = defaultdict(lambda: self.env['hr.employee'])
+        versions_by_calendar = defaultdict(lambda: self.env['hr.version'])
         for version in self:
             if version.work_entry_source != 'calendar':
                 continue
-            employees_by_calendar[version.resource_calendar_id] |= version.employee_id
+            versions_by_calendar[version.resource_calendar_id] |= version
         result = dict()
-        for calendar, employees in employees_by_calendar.items():
-            if not calendar:
-                for employee in employees:
-                    result.update({employee.resource_id.id: Intervals([(start_dt, end_dt, self.env['resource.calendar.attendance'])])})
-            else:
+        for calendar, versions in versions_by_calendar.items():
+            fully_flex_versions = versions.filtered('is_fully_flexible')
+            for version in fully_flex_versions:
+                result.update({version.employee_id.resource_id.id: Intervals([(start_dt, end_dt, self.env['resource.calendar.attendance'])])})
+            remaining_versions = versions - fully_flex_versions
+            if remaining_versions:
                 result.update(calendar._attendance_intervals_batch(
                     start_dt,
                     end_dt,
-                    resources=employees.resource_id,
-                    tz=ZoneInfo(calendar.tz) if calendar.tz else UTC
+                    resources=remaining_versions.employee_id.resource_id,
                 ))
         return result
 
@@ -182,8 +182,7 @@ class HrVersion(models.Model):
             employee = version.employee_id
             calendar = version.resource_calendar_id
             resource = employee.resource_id
-            # if the version is fully flexible, we refer to the employee's timezone
-            tz = ZoneInfo(resource.tz) if version._is_fully_flexible() else ZoneInfo(calendar.tz)
+            tz = ZoneInfo(resource.tz)
             attendances = attendances_by_resource[resource.id]
 
             # Other calendars: In case the employee has declared time off in another calendar
@@ -225,10 +224,10 @@ class HrVersion(models.Model):
             worked_leaves = mapped_worked_leaves[resource.id]
 
             real_attendances = attendances - leaves - worked_leaves
-            if not calendar:
+            if version.is_fully_flexible:
                 real_leaves = leaves
                 real_worked_leaves = worked_leaves
-            elif calendar.flexible_hours:
+            elif version.is_flexible:
                 # Flexible hours case
                 # For multi day leaves, we want them to occupy the virtual working schedule 12 AM to average working days
                 # For one day leaves, we want them to occupy exactly the time it was taken, for a time off in days
@@ -582,7 +581,7 @@ class HrVersion(models.Model):
                 continue
             version = self.env['hr.version'].browse(vals['version_id'])
             calendar = version.resource_calendar_id
-            if not calendar:
+            if not calendar and not version.hours_per_week and not version.hours_per_day:
                 vals['date'] = date_start.astimezone(tz).date()
                 vals['duration'] = 0.0
                 continue
@@ -602,10 +601,12 @@ class HrVersion(models.Model):
                 date_stop = vals['date_stop']
                 version = self.env['hr.version'].browse(vals['version_id'])
                 calendar = version.resource_calendar_id
+                hours_per_week = version.hours_per_week
+                hours_per_day = version.hours_per_day
                 employee = version.employee_id
                 tz = _get_tz(vals['version_id'])
                 vals['date'] = date_start.astimezone(tz).date()
-                vals['duration'] = mapped_version_data[date_start, date_stop][calendar][employee.id]['hours'] if calendar else 0.0
+                vals['duration'] = mapped_version_data[date_start, date_stop][calendar][employee.id]['hours'] if calendar or hours_per_week or hours_per_day else 0.0
             vals.pop('date_start', False)
             vals.pop('date_stop', False)
 

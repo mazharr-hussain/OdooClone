@@ -580,7 +580,7 @@ class HrAttendance(models.Model):
         to_verify = self.env['hr.attendance'].search(
             [('check_out', '=', False),
              ('employee_id.company_id.auto_check_out', '=', True),
-             ('employee_id.resource_calendar_id.flexible_hours', '=', False)]
+             ('employee_id.resource_calendar_id', '!=', False)]
         )
 
         if not to_verify:
@@ -644,7 +644,7 @@ class HrAttendance(models.Model):
         absent_employees = self.env['hr.employee'].search([
             ('id', 'not in', checked_in_employees.ids),
             ('company_id', 'in', companies.ids),
-            ('resource_calendar_id.flexible_hours', '=', False),
+            ('resource_calendar_id', '!=', False),
             ('current_version_id.contract_date_start', '<=', fields.Date.today() - relativedelta(days=1))
         ])
 

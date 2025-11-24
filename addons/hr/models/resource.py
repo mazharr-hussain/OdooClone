@@ -129,12 +129,18 @@ class ResourceResource(models.Model):
 
         return calendars_within_period_per_resource
 
-    def _get_calendar_at(self, date_target, tz=False):
-        result = super()._get_calendar_at(date_target)
+    def _get_calendar_data_at(self, date_target, tz=False):
+        result = super()._get_calendar_data_at(date_target)
         resources_with_employee = self.filtered(lambda r: r.employee_id)
         employee_calendars = resources_with_employee.employee_id._get_calendars(date_target.astimezone(tz))
+        employee_hours_per_week = resources_with_employee.employee_id._get_hours_per_week_batch(date_target.astimezone(tz))
+        employee_hours_per_day = resources_with_employee.employee_id._get_hours_per_day_batch(date_target.astimezone(tz))
         for resource in resources_with_employee:
-            result[resource] = employee_calendars[resource.employee_id.id]
+            result[resource] = {
+                'resource_calendar_id': employee_calendars[resource.employee_id.id],
+                'hours_per_week': employee_hours_per_week[resource.employee_id.id],
+                'hours_per_day': employee_hours_per_day[resource.employee_id.id],
+            }
         return result
 
     def _store_avatar_card_fields(self, res: Store.FieldList):

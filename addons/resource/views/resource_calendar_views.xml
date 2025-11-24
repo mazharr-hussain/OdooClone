@@ -11,7 +11,6 @@
                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
                <filter string="Partial working schedules" name="partial_working_schedules" domain="[('work_time_rate', '&lt;', 100)]"/>
                <group>
-                    <filter string="Flexible" name="groupby_flexible_hours" context="{'group_by': 'flexible_hours'}"/>
                     <filter name="groupby_company" context="{'group_by': 'company_id'}"/>
                 </group>
            </search>
@@ -52,7 +51,6 @@
                     </div>
                     <group name="resource_details" col="2">
                         <group name="resource_working_hours">
-                            <field name="schedule_type" widget="radio"/>
                             <label for="full_time_required_hours" invisible="not company_id" groups="base.group_no_one"/>
                             <label for="full_time_required_hours" string="Required Full Time" invisible="company_id" groups="base.group_no_one"/>
                             <div groups="base.group_no_one">
@@ -71,22 +69,10 @@
                                 <field name="tz" widget="timezone_mismatch" options="{'tz_offset_field': 'tz_offset', 'mismatch_title': 'Timezone Mismatch : This timezone is different from that of your browser.\nPlease, be mindful of this when setting the working hours or the time off.'}" />
                                 <field name="tz_offset" invisible="1"/> <!-- Computed field needed for timezone_mismatch widget -->
                             </group>
-                            <group name="flex_details" invisible="not flexible_hours" colspan="2">
-                                <label for="hours_per_day" string="Avg"/>
-                                <div class="d-flex">
-                                    <field name="hours_per_day" nolabel="1" style="width: 6ch;" widget="float_time"/>
-                                    <span class="ms-2">hours/day</span>
-                                </div>
-                                <label for="hours_per_week" string="Total"/>
-                                <div class="d-flex">
-                                    <field name="hours_per_week" nolabel="1" style="width: 6ch;" widget="float_time"/>
-                                    <span class="ms-2">hours/week</span>
-                                </div>
-                            </group>
                         </group>
                     </group>
                     <notebook>
-                        <page string="Working Hours" name="working_hours" invisible="flexible_hours">
+                        <page string="Working Hours" name="working_hours">
                             <group>
                                 <group>
                                     <label for="hours_per_day" string="Avg"/>
@@ -120,7 +106,6 @@
                 <field name="name" string="Working Time"/>
                 <field name="hours_per_week" string="Schedule Total Time" optional="hide"/>
                 <field name="work_time_rate"/>
-                <field name="schedule_type"/>
                 <field name="full_time_required_hours" widget="float_time" optional="hide"/>
                 <field name="work_resources_count" string="# Work Resources" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>

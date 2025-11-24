@@ -299,21 +299,25 @@ class TestGlobalLeaves(TestHrHolidaysCommon):
         multi-day holidays in flexible schedules
         """
 
-        flex_cal = self.env['resource.calendar'].create({
-            'name': 'Flexible', 'tz': 'UTC', 'flexible_hours': True, 'hours_per_day': 8.0
+        flex_resource = self.env['resource.resource'].create({
+            'name': 'Flexible',
+            'calendar_id': False,
+            'hours_per_week': 40.0,
+            'hours_per_day': 8,
+            'tz': 'UTC',
         })
 
         # tuesday to thursday
         self.env['resource.calendar.leaves'].create({
-            'name': '3 day holiday', 'calendar_id': flex_cal.id,
-            'date_from': datetime(2024, 3, 5), 'date_to': date(2024, 3, 7)
+            'name': '3 day holiday', 'calendar_id': False,
+            'date_from': datetime(2024, 3, 5), 'date_to': datetime(2024, 3, 7, 23, 59, 59)
         })
 
         # monday to saturday
         start = datetime(2024, 3, 4)
         end = datetime(2024, 3, 10)
 
-        flex_days = flex_cal._get_unusual_days(start, end)
+        flex_days = self.env['resource.calendar']._get_unusual_days(start, end, resource=flex_resource)
 
         expected = {
             '2024-03-04': False,

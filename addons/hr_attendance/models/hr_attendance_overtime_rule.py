@@ -109,7 +109,6 @@ class HrAttendanceOvertimeRule(models.Model):
     resource_calendar_id = fields.Many2one(
         'resource.calendar',
         string="Schedule",
-        domain=[('flexible_hours', '=', False)],
     )
 
     expected_hours = fields.Float(string="Usual work hours")

@@ -2,16 +2,15 @@
 
 from collections import defaultdict
 from datetime import datetime, time, timedelta, UTC
-from functools import partial
+from functools import partial, reduce
 from itertools import chain
-from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 from dateutil.rrule import DAILY, rrule
 
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import ValidationError, UserError
 from odoo.fields import Command, Domain
 from odoo.tools import float_compare, ormcache
 from odoo.tools.date_utils import float_to_time, localized, to_timezone
@@ -19,13 +18,6 @@ from odoo.tools.float_utils import float_round
 from odoo.tools.intervals import Intervals
 
 from odoo.addons.base.models.res_partner import _tz_get
-
-
-class DummyAttendance(NamedTuple):
-    hour_from: float
-    hour_to: float
-    dayofweek: str
-    day_period: str | None
 
 
 class ResourceCalendar(models.Model):
@@ -70,21 +62,6 @@ class ResourceCalendar(models.Model):
     country_code = fields.Char(related='country_id.code', depends=['country_id'])
     leave_ids = fields.One2many(
         'resource.calendar.leaves', 'calendar_id', 'Time Off')
-    schedule_type = fields.Selection(
-        [
-            ('flexible', 'Flexible'),
-            ('fully_fixed', 'Fully Fixed'),
-        ],
-        string='Schedule Type',
-        required=True,
-        default='fully_fixed',
-        help="Choose which level of definition you want to define on your Schedule\n"
-            "- Flexible : Define an amount of hours to work on the week.\n"
-            "- Fully Fixed : define the days, periods and the start & end time for each period of the day",
-    )
-    flexible_hours = fields.Boolean(string="Flexible Hours",
-        compute="_compute_flexible_hours", inverse="_inverse_flexible_hours", store=True,
-        help="When enabled, it will allow employees to work flexibly, without relying on the company's working schedule (working hours).")
     full_time_required_hours = fields.Float(
         string="Full Time Equivalent",
         compute="_compute_full_time_required_hours", store=True, readonly=False,
@@ -130,15 +107,6 @@ class ResourceCalendar(models.Model):
         for calendar in self.filtered("company_id"):
             calendar.full_time_required_hours = calendar.company_id.resource_calendar_id.hours_per_week
 
-    @api.depends("schedule_type")
-    def _compute_flexible_hours(self):
-        for calendar in self:
-            calendar.flexible_hours = calendar.schedule_type == 'flexible'
-
-    def _inverse_flexible_hours(self):
-        for calendar in self:
-            calendar.schedule_type = 'flexible' if calendar.flexible_hours else 'fully_fixed'
-
     @api.depends('company_id')
     def _compute_attendance_ids(self):
         for calendar in self.filtered(lambda c: not c._origin or (c._origin.company_id != c.company_id and c.company_id)):
@@ -157,17 +125,17 @@ class ResourceCalendar(models.Model):
                     (0, 0, leave._copy_leave_vals()) for leave in calendar.company_id.resource_calendar_id.global_leave_ids],
             })
 
-    @api.depends('attendance_ids', 'attendance_ids.hour_from', 'attendance_ids.hour_to', 'flexible_hours')
+    @api.depends('attendance_ids', 'attendance_ids.hour_from', 'attendance_ids.hour_to')
     def _compute_hours_per_day(self):
         """ Compute the average hours per day.
             Cannot directly depend on hours_per_week because of rounding issues. """
-        for calendar in self.filtered(lambda c: not c.flexible_hours):
+        for calendar in self:
             calendar.hours_per_day = float_round(calendar._get_hours_per_day(), precision_digits=2)
 
-    @api.depends('attendance_ids', 'attendance_ids.hour_from', 'attendance_ids.hour_to', 'flexible_hours')
+    @api.depends('attendance_ids', 'attendance_ids.hour_from', 'attendance_ids.hour_to')
     def _compute_hours_per_week(self):
         """ Compute the average hours per week """
-        for calendar in self.filtered(lambda c: not c.flexible_hours):
+        for calendar in self:
             calendar.hours_per_week = float_round(calendar._get_hours_per_week(), precision_digits=2)
 
     @api.depends('tz')
@@ -229,15 +197,15 @@ class ResourceCalendar(models.Model):
 
     def _attendance_intervals_batch(self, start_dt, end_dt, resources=None, domain=None, tz=None, lunch=False):
         assert start_dt.tzinfo and end_dt.tzinfo
-        self.ensure_one()
+        if self:
+            self.ensure_one()
+        elif not resources:
+            raise UserError(self.env._("You cannot compute the intervals without a calendar on no resource."))
         if not resources:
             resources = self.env['resource.resource']
             resources_list = [resources]
         else:
-            resources_list = list(resources) + [self.env['resource.resource']]
-
-        if self.flexible_hours and lunch:
-            return {resource.id: Intervals([], keep_distinct=True) for resource in resources_list}
+            resources_list = list(resources) + [self.env['resource.resource']] if self else list(resources)
 
         domain = Domain.AND([
             Domain(domain or Domain.TRUE),
@@ -301,24 +269,30 @@ class ResourceCalendar(models.Model):
                     for val in base_result]
             for tz in resources_per_tz
         }
-        resource_calendars = resources._get_calendar_at(start_dt, tz)
         result_per_resource_id = dict()
         for tz, tz_resources in resources_per_tz.items():
             res = result_per_tz[tz]
+            calendar_data_by_resource = reduce(lambda x, y: x | y, tz_resources)._get_calendar_data_at(start_dt, tz)
 
             res_intervals = Intervals(res, keep_distinct=True)
             start_datetime = start_dt.astimezone(tz)
             end_datetime = end_dt.astimezone(tz)
 
             for resource in tz_resources:
-                if resource and not resource_calendars.get(resource, False):
+                calendar_data = calendar_data_by_resource.get(resource, {})
+                calendar = calendar_data.get('resource_calendar_id')
+                hours_per_week = calendar_data.get('hours_per_week')
+                hours_per_day = calendar_data.get('hours_per_day')
+                is_fully_flexible = not calendar and not hours_per_week and not hours_per_day
+                is_flexible = not calendar and (hours_per_week or hours_per_day)
+                if resource and is_fully_flexible:
                     # If the resource is fully flexible, return the whole period from start_dt to end_dt with a dummy attendance
                     hours = (end_dt - start_dt).total_seconds() / 3600
                     dummy_attendance = self.env['resource.calendar.attendance'].new({
                         'duration_hours': hours,
                     })
                     result_per_resource_id[resource.id] = Intervals([(start_datetime, end_datetime, dummy_attendance)], keep_distinct=True)
-                elif self.flexible_hours or (resource and resource_calendars[resource].flexible_hours):
+                elif resource and is_flexible:
                     # For flexible Calendars, we create intervals to fill in the weekly intervals with the average daily hours
                     # until the full time required hours are met. This gives us the most correct approximation when looking at a daily
                     # and weekly range for time offs and overtime calculations and work entry generation
@@ -326,10 +300,8 @@ class ResourceCalendar(models.Model):
                     end_datetime_adjusted = end_datetime - relativedelta(seconds=1)
                     end_date = end_datetime_adjusted.date()
 
-                    calendar = resource_calendars[resource] if resource else self
-
-                    full_time_required_hours = calendar.full_time_required_hours
-                    max_hours_per_day = calendar.hours_per_day
+                    full_time_required_hours = hours_per_week
+                    max_hours_per_day = hours_per_day
 
                     intervals = []
                     current_start_day = start_date
@@ -399,7 +371,7 @@ class ResourceCalendar(models.Model):
             resources = self.env['resource.resource']
             resources_list = [resources]
         else:
-            resources_list = list(resources) + [self.env['resource.resource']]
+            resources_list = list(resources) + [self.env['resource.resource']] if self else list(resources)
         if domain is None:
             domain = [('time_type', '=', 'leave')]
         if self:
@@ -450,7 +422,7 @@ class ResourceCalendar(models.Model):
             resources = self.env['resource.resource']
             resources_list = [resources]
         else:
-            resources_list = list(resources) + [self.env['resource.resource']]
+            resources_list = list(resources) + [self.env['resource.resource']] if self else list(resources)
 
         attendance_intervals = self._attendance_intervals_batch(start_dt, end_dt, resources, tz=tz or self.env.context.get("employee_timezone"))
         if compute_leaves:
@@ -535,11 +507,8 @@ class ResourceCalendar(models.Model):
             day_hours[start.date()] += interval_hours
 
         for day, hours in day_hours.items():
-            if len(self) == 1 and (self.is_duration_based_on_date(day) or self.flexible_hours):
-                if self.flexible_hours:
-                    hours_per_day = self.hours_per_day
-                else:
-                    hours_per_day = self._get_duration_based_work_hours_on_date(day)
+            if len(self) == 1 and self.is_duration_based_on_date(day):
+                hours_per_day = self._get_duration_based_work_hours_on_date(day)
                 day_days[start.date()] += hours / hours_per_day if hours_per_day else 0
             else:
                 day_days[day] = 0.5 if hours <= self.hours_per_day * 3 / 4 else 1
@@ -611,10 +580,9 @@ class ResourceCalendar(models.Model):
     def _get_global_attendances(self):
         return self.attendance_ids.filtered(lambda attendance: not attendance.display_type)
 
-    def _get_unusual_days(self, start_dt, end_dt, company_id=False):
-        if not self:
-            return {}
-        self.ensure_one()
+    def _get_unusual_days(self, start_dt, end_dt, company_id=False, resource=None):
+        if self:
+            self.ensure_one()
         if not start_dt.tzinfo:
             start_dt = start_dt.replace(tzinfo=UTC)
         if not end_dt.tzinfo:
@@ -623,8 +591,8 @@ class ResourceCalendar(models.Model):
         domain = []
         if company_id:
             domain = [('company_id', 'in', (company_id.id, False))]
-        if self.flexible_hours:
-            leave_intervals = self._leave_intervals_batch(start_dt, end_dt, domain=domain)[False]
+        if resource and resource._is_flexible():
+            leave_intervals = self._leave_intervals_batch(start_dt, end_dt, domain=domain, resources=resource)[resource.id]
             works = set()
             for start_int, end_int, _ in leave_intervals:
                 works.update(start_int.date() + timedelta(days=i) for i in range((end_int.date() - start_int.date()).days + 1))
@@ -814,61 +782,6 @@ class ResourceCalendar(models.Model):
 
     def _get_duration_based_work_hours_on_date(self, date):
         return sum(self.attendance_ids.filtered(lambda a: int(a.dayofweek) == date.weekday()).mapped('duration_hours'))
-
-    def _get_hours_for_date(self, target_date, day_period=None):
-        """
-        An instance method on a calendar to get the start and end float hours for a given date.
-        :param target_date: The date to find working hours.
-        :param day_period: Optional string ('morning', 'afternoon') to filter for half-days.
-        :return: A tuple of floats (hour_from, hour_to).
-        """
-        self.ensure_one()
-        if not target_date:
-            err = "Target Date cannot be empty"
-            raise ValueError(err)
-        if self.flexible_hours or self.is_duration_based_on_date(target_date):
-            # Quick calculation to center flexible hours around 12PM midday
-            if self.flexible_hours:
-                hours_day = self.hours_per_day
-            else:
-                hours_day = self._get_duration_based_work_hours_on_date(target_date)
-            datetimes = [12.0 - hours_day / 2.0, 12.0, 12.0 + hours_day / 2.0]
-            if day_period:
-                return (datetimes[0], datetimes[1]) if day_period == 'morning' else (datetimes[1], datetimes[2])
-            return (datetimes[0], datetimes[2])
-
-        domain = [
-            ('calendar_id', '=', self.id),
-            ('display_type', '=', False),
-        ]
-
-        init_attendances = self.env['resource.calendar.attendance']._read_group(domain=domain,
-        groupby=['dayofweek', 'day_period'],
-        aggregates=['hour_from:min', 'hour_to:max'],
-        order='dayofweek,hour_from:min')
-
-        init_attendances = [DummyAttendance(hour_from, hour_to, dayofweek, day_period)
-            for dayofweek, day_period, hour_from, hour_to in init_attendances]
-
-        if day_period:
-            attendances = [att for att in init_attendances if att.day_period == day_period]
-            for attendance in filter(lambda att: att.day_period == 'full_day', init_attendances):
-                attendances.append(attendance._replace(
-                    hour_from=attendance.hour_from if day_period == 'morning' else 12,
-                    hour_to=attendance.hour_to if day_period == 'afternoon' else 12,
-                ))
-
-        else:
-            attendances = init_attendances
-
-        default_start = min((att.hour_from for att in attendances), default=0.0)
-        default_end = max((att.hour_to for att in attendances), default=0.0)
-
-        filtered_attendances = [att for att in attendances if int(att.dayofweek) == target_date.weekday()]
-        hour_from = min((att.hour_from for att in filtered_attendances), default=default_start)
-        hour_to = max((att.hour_to for att in filtered_attendances), default=default_end)
-
-        return (hour_from, hour_to)
 
     @ormcache('self.id')
     def _get_working_hours(self):

@@ -50,6 +50,8 @@ class ResourceResource(models.Model):
         default=lambda self: self.env.company.resource_calendar_id,
         domain="[('company_id', '=', company_id)]",
         help="Define the working schedule of the resource. If not set, the resource will have fully flexible working hours.")
+    hours_per_week = fields.Float(string="Hours per Week")
+    hours_per_day = fields.Float(string="Hours per Day")
     tz = fields.Selection(
         _tz_get, string='Timezone', required=True,
         default=lambda self: self.env.context.get('tz') or self.env.user.tz or 'UTC')
@@ -219,17 +221,22 @@ class ResourceResource(models.Model):
     def _is_fully_flexible(self):
         """ employee has a fully flexible schedule has no working calendar set """
         self.ensure_one()
-        return not self.calendar_id
+        return bool(not self.calendar_id and not self.hours_per_week and not self.hours_per_day)
 
-    def _get_calendar_at(self, date_target, tz=False):
-        return {resource: resource.calendar_id for resource in self}
+    def _get_calendar_data_at(self, date_target, tz=False):
+        return {
+            resource: {
+                'resource_calendar_id': resource.calendar_id,
+                'hours_per_week': resource.hours_per_week,
+                'hours_per_day': resource.hours_per_day,
+            } for resource in self}
 
     def _is_flexible(self):
-        """ An employee is considered flexible if the field flexible_hours is True on the calendar
-            or the employee is not assigned any calendar, in which case is considered as Fully flexible.
+        """ An employee is considered flexible if he's not assigned any calendar
+            If the employee is not assigned any calendar and no hours_per_week or hours_per_day are defined, he's considered as Fully flexible.
         """
         self.ensure_one()
-        return self._is_fully_flexible() or (self.calendar_id and self.calendar_id.flexible_hours)
+        return self._is_fully_flexible() or bool(not self.calendar_id and self.hours_per_week and self.hours_per_day)
 
     def _get_flexible_resources_default_work_intervals(self, start, end):
         assert start.tzinfo and end.tzinfo
@@ -273,7 +280,7 @@ class ResourceResource(models.Model):
 
         while leave_start_day <= leave_end_day:
             if not self._is_fully_flexible():
-                hours = self.calendar_id.hours_per_day
+                hours = self.calendar_id.hours_per_day if self.calendar_id else self.hours_per_day
                 # only days inside the original period
                 if leave_start_day >= start_day and leave_start_day <= end_day:
                     resource_hours_per_day[self.id][leave_start_day] -= hours
@@ -330,7 +337,9 @@ class ResourceResource(models.Model):
                 duration_per_day[day] += (interval_end - interval_start).total_seconds() / 3600
 
             for day, hours in duration_per_day.items():
-                day_working_hours = min(hours, resource.calendar_id.hours_per_day)
+                hours_per_week = resource.calendar_id.hours_per_week if resource.calendar_id else resource.hours_per_week
+                hours_per_day = resource.calendar_id.hours_per_day if resource.calendar_id else resource.hours_per_day
+                day_working_hours = min(hours, hours_per_day)
                 # only days inside the original period
                 if day >= start_day and day <= end_day:
                     resource_hours_per_day[resource.id][day] = day_working_hours
@@ -338,7 +347,7 @@ class ResourceResource(models.Model):
                 year_week = weeknumber(babel_locale_parse(locale), day)
                 year, week = year_week
                 if (year < end_year) or (year == end_year and week <= end_week):
-                    resource_hours_per_week[resource.id][year_week] = min(resource.calendar_id.full_time_required_hours, day_working_hours + resource_hours_per_week[resource.id][year_week])
+                    resource_hours_per_week[resource.id][year_week] = min(hours_per_week, day_working_hours + resource_hours_per_week[resource.id][year_week])
 
         for calendar, resources in calendar_resources.items():
             domain = [('calendar_id', '=', False)] if not calendar else None

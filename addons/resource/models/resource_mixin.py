@@ -22,6 +22,8 @@ class ResourceMixin(models.AbstractModel):
         'resource.calendar', 'Working Hours',
         default=lambda self: self.env.company.resource_calendar_id,
         index=True, related='resource_id.calendar_id', store=True, readonly=False)
+    hours_per_week = fields.Float(string="Hours per Week", related='resource_id.hours_per_week', readonly=False)
+    hours_per_day = fields.Float(string="Hours per Day", related='resource_id.hours_per_day', readonly=False)
     tz = fields.Selection(
         string='Timezone', related='resource_id.tz', readonly=False,
         help="This field is used in order to define in which timezone the resources will work.")
@@ -80,6 +82,12 @@ class ResourceMixin(models.AbstractModel):
     def _get_calendars(self, date_from=None):
         return {resource.id: resource.resource_calendar_id for resource in self}
 
+    def _get_hours_per_week_batch(self, date_from=None):
+        return {resource.id: resource.hours_per_week for resource in self}
+
+    def _get_hours_per_day_batch(self, date_from=None):
+        return {resource.id: resource.hours_per_day for resource in self}
+
     def _get_work_days_data_batch(self, from_datetime, to_datetime, compute_leaves=True, calendar=None, domain=None):
         """
             By default the resource calendar is used, but it can be
@@ -108,11 +116,6 @@ class ResourceMixin(models.AbstractModel):
                 mapped_resources[calendar_by_resource[resource.id]] |= resource.resource_id
 
         for calendar, calendar_resources in mapped_resources.items():
-            if not calendar:
-                for calendar_resource in calendar_resources:
-                    result[calendar_resource.id] = {'days': 0, 'hours': 0}
-                continue
-
             # actual hours per day
             if compute_leaves:
                 intervals = calendar._work_intervals_batch(from_datetime, to_datetime, calendar_resources, domain)

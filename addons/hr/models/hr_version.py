@@ -139,6 +139,8 @@ class HrVersion(models.Model):
     departure_date = fields.Date(string="Departure Date", groups="hr.group_hr_user", copy=False, tracking=1)
 
     resource_calendar_id = fields.Many2one('resource.calendar', inverse='_inverse_resource_calendar_id', check_company=True, string="Working Hours", tracking=1)
+    hours_per_week = fields.Float(string="Hours per Week", inverse='_inverse_hours_per_week')
+    hours_per_day = fields.Float(string="Hours per Day", inverse='_inverse_hours_per_day')
     is_flexible = fields.Boolean(compute='_compute_is_flexible', store=True, groups="hr.group_hr_user")
     is_fully_flexible = fields.Boolean(compute='_compute_is_flexible', store=True, groups="hr.group_hr_user")
     tz = fields.Selection(related='employee_id.tz')
@@ -425,13 +427,13 @@ class HrVersion(models.Model):
     def _is_fully_flexible(self):
         """ return True if the version has a fully flexible working calendar """
         self.ensure_one()
-        return not self.resource_calendar_id
+        return not self.resource_calendar_id and not self.hours_per_week and not self.hours_per_day
 
-    @api.depends('resource_calendar_id.flexible_hours')
+    @api.depends('resource_calendar_id', 'hours_per_week', 'hours_per_day')
     def _compute_is_flexible(self):
         for version in self:
             version.is_fully_flexible = version._is_fully_flexible()
-            version.is_flexible = version.is_fully_flexible or version.resource_calendar_id.flexible_hours
+            version.is_flexible = version._is_fully_flexible() or (not version.resource_calendar_id and (version.hours_per_week or version.hours_per_day))
 
     @api.model
     def _get_whitelist_fields_from_template(self):
@@ -590,6 +592,20 @@ class HrVersion(models.Model):
             for version in versions:
                 if version == current_version and employee.resource_id.calendar_id != version.resource_calendar_id:
                     employee.resource_id.calendar_id = version.resource_calendar_id
+
+    def _inverse_hours_per_week(self):
+        for employee, versions in self.grouped('employee_id').items():
+            current_version = employee.current_version_id
+            for version in versions:
+                if version == current_version and employee.resource_id.hours_per_week != version.hours_per_week:
+                    employee.resource_id.hours_per_week = version.hours_per_week
+
+    def _inverse_hours_per_day(self):
+        for employee, versions in self.grouped('employee_id').items():
+            current_version = employee.current_version_id
+            for version in versions:
+                if version == current_version and employee.resource_id.hours_per_day != version.hours_per_day:
+                    employee.resource_id.hours_per_day = version.hours_per_day
 
     def _get_salary_costs_factor(self):
         self.ensure_one()

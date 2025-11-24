@@ -569,23 +569,18 @@ class TestTimesheetGlobalTimeOff(common.TransactionCase):
         """ Test that public holidays timesheet duration match the hours per days value for flexible
         """
 
-        self.flexible_calendar = self.env['resource.calendar'].create({
-            'name': 'Flexible Calendar',
-            'hours_per_day': 7.0,
-            'full_time_required_hours': 7.0,
-            'flexible_hours': True,
-        })
-
         self.flexible_employee = self.env['hr.employee'].create({
             'name': 'Flexible',
             'company_id': self.test_company.id,
-            'resource_calendar_id': self.flexible_calendar.id,
+            'resource_calendar_id': False,
+            'hours_per_week': 7,
+            'hours_per_day': 7,
         })
 
-        self.env['resource.calendar.leaves'].create({
+        self.env['resource.calendar.leaves'].with_company(self.test_company).create({
             'name': 'Public Holiday',
             'date_from': datetime(2021, 1, 4, 0, 0, 0),
             'date_to': datetime(2021, 1, 4, 23, 59, 59),
         })
         timesheet = self.env['account.analytic.line'].search([('employee_id', '=', self.flexible_employee.id)])
-        self.assertEqual(timesheet.unit_amount, self.flexible_calendar.hours_per_day)
+        self.assertEqual(timesheet.unit_amount, 7)

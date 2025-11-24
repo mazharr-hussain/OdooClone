@@ -184,12 +184,6 @@ class TestWorkEntry(TestWorkEntryBase):
 
     def test_work_entry_different_calendars(self):
         """ Test work entries are correctly created for employees with versions that have different calendar types. """
-        flexible_calendar = self.env['resource.calendar'].create({
-            'name': 'flexible calendar',
-            'flexible_hours': True,
-            'full_time_required_hours': 21,
-            'hours_per_day': 3,
-        })
         # create 4 employees that have versions corresponding to these 4 cases:
         # flexible calendar then standard calendar
         # standard calendar then flexible calendar
@@ -205,7 +199,9 @@ class TestWorkEntry(TestWorkEntryBase):
         ])
         self.env['hr.version'].create([{
             'employee_id': emp_flex_std.id,
-            'resource_calendar_id': flexible_calendar.id,
+            'resource_calendar_id': False,
+            'hours_per_week': 21,
+            'hours_per_day': 3,
             'date_version': datetime(2025, 9, 1),
             'contract_date_start': datetime(2025, 9, 1),
             'contract_date_end': datetime(2025, 9, 15),
@@ -235,7 +231,9 @@ class TestWorkEntry(TestWorkEntryBase):
         },
         {
             'employee_id': emp_std_flex.id,
-            'resource_calendar_id': flexible_calendar.id,
+            'resource_calendar_id': False,
+            'hours_per_week': 21,
+            'hours_per_day': 3,
             'date_version': datetime(2025, 9, 16),
             'contract_date_start': datetime(2025, 9, 16),
             'contract_date_end': datetime(2025, 9, 30),
@@ -246,6 +244,8 @@ class TestWorkEntry(TestWorkEntryBase):
         {
             'employee_id': emp_fullyflex_std.id,
             'resource_calendar_id': False,
+            'hours_per_week': 0,
+            'hours_per_day': 0,
             'date_version': datetime(2025, 9, 1),
             'contract_date_start': datetime(2025, 9, 1),
             'contract_date_end': datetime(2025, 9, 15),
@@ -276,6 +276,8 @@ class TestWorkEntry(TestWorkEntryBase):
         {
             'employee_id': emp_std_fullyflex.id,
             'resource_calendar_id': False,
+            'hours_per_week': 0,
+            'hours_per_day': 0,
             'date_version': datetime(2025, 9, 16),
             'contract_date_start': datetime(2025, 9, 16),
             'contract_date_end': datetime(2025, 9, 30),
