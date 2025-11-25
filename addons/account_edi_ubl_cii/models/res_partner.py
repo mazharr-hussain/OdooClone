@@ -160,7 +160,7 @@ class ResPartner(models.Model):
     @api.model
     def _get_ubl_cii_formats(self):
         return {
-            'DE': 'xrechnung',
+            'DE': 'zugferd',
             'AU': 'ubl_a_nz',
             'NZ': 'ubl_a_nz',
             'NL': 'nlcius',
@@ -173,12 +173,14 @@ class ResPartner(models.Model):
         # because we need to extend depends in l10n modules
         return ['country_code', 'vat', 'company_registry']
 
-    @api.depends(lambda self: self._peppol_eas_endpoint_depends())
+    @api.depends(lambda self: self._peppol_eas_endpoint_depends() + ['peppol_eas'])
     def _compute_ubl_cii_format(self):
         format_mapping = self._get_ubl_cii_formats()
         for partner in self:
             country_code = partner._deduce_country_code()
-            if country_code in format_mapping:
+            if country_code == 'DE' and partner.peppol_eas == '0204':
+                partner.ubl_cii_format = 'xrechnung'
+            elif country_code in format_mapping:
                 partner.ubl_cii_format = format_mapping[country_code]
             elif country_code in PEPPOL_DEFAULT_COUNTRIES and country_code in EAS_MAPPING:
                 partner.ubl_cii_format = 'ubl_bis3'
@@ -239,7 +241,7 @@ class ResPartner(models.Model):
     def _compute_hide_peppol_fields(self):
         """ Hides the people fields depending on the UBL format. Can be extended to add different hiding conditions. """
         for partner in self:
-            partner.hide_peppol_fields = not partner.ubl_cii_format or partner.ubl_cii_format == 'facturx' or partner.ubl_cii_format == 'zugferd'
+            partner.hide_peppol_fields = not partner.ubl_cii_format or partner.ubl_cii_format == 'facturx'
 
     def _build_error_peppol_endpoint(self, eas, endpoint):
         """ This function contains all the rules regarding the peppol_endpoint."""
