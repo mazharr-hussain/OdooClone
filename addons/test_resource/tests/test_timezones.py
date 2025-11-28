@@ -115,36 +115,6 @@ class TestTimezones(TestResourceCommon):
         )[self.jean.id]
         self.assertEqual(data, {'days': 0.5, 'hours': 6})
 
-    def test_leaves(self):
-        leave = self.env['resource.calendar.leaves'].create({
-            'name': '',
-            'calendar_id': self.jean.resource_calendar_id.id,
-            'resource_id': self.jean.resource_id.id,
-            'date_from': self.datetime_str(2018, 4, 9, 8, 0, 0, tzinfo=self.tz2),
-            'date_to': self.datetime_str(2018, 4, 9, 14, 0, 0, tzinfo=self.tz2),
-        })
-
-        # 09-04-2018 10:00:00 - 13-04-2018 18:00:00
-        leaves = self.jean.list_leaves(
-            self.datetime_tz(2018, 4, 9, 8, 0, 0),
-            self.datetime_tz(2018, 4, 13, 16, 0, 0),
-        )
-        self.assertEqual(leaves, [(date(2018, 4, 9), 4, leave)])
-
-        # 09-04-2018 00:00:00 - 13-04-2018 08:00:00
-        leaves = self.jean.list_leaves(
-            self.datetime_tz(2018, 4, 9, 8, 0, 0, tzinfo=self.tz3),
-            self.datetime_tz(2018, 4, 13, 16, 0, 0, tzinfo=self.tz3),
-        )
-        self.assertEqual(leaves, [(date(2018, 4, 9), 6, leave)])
-
-        # 09-04-2018 08:00:00 - 14-04-2018 12:00:00
-        leaves = self.jean.list_leaves(
-            self.datetime_tz(2018, 4, 9, 8, 0, 0, tzinfo=self.tz2),
-            self.datetime_tz(2018, 4, 13, 16, 0, 0, tzinfo=self.tz4),
-        )
-        self.assertEqual(leaves, [(date(2018, 4, 9), 6, leave)])
-
     def test_works(self):
         work = self.jean._list_work_time_per_day(
             self.datetime_tz(2018, 4, 9, 8, 0, 0),

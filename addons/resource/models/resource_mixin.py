@@ -214,31 +214,3 @@ class ResourceMixin(models.AbstractModel):
                     record_result[start.date()] += (stop - start).total_seconds() / 3600
                 result[record.id] = sorted(record_result.items())
         return result
-
-    def list_leaves(self, from_datetime, to_datetime, calendar=None, domain=None):
-        """
-            By default the resource calendar is used, but it can be
-            changed using the `calendar` argument.
-
-            `domain` is used in order to recognise the leaves to take,
-            None means default value ('time_type', '=', 'leave')
-
-            Returns a list of tuples (day, hours, resource.calendar.leaves)
-            for each leave in the calendar.
-        """
-        resource = self.resource_id
-        calendar = calendar or self.resource_calendar_id
-
-        # naive datetimes are made explicit in UTC
-        if not from_datetime.tzinfo:
-            from_datetime = from_datetime.replace(tzinfo=UTC)
-        if not to_datetime.tzinfo:
-            to_datetime = to_datetime.replace(tzinfo=UTC)
-
-        attendances = calendar._attendance_intervals_batch(from_datetime, to_datetime, resource)[resource.id]
-        leaves = calendar._leave_intervals_batch(from_datetime, to_datetime, resource, domain)[resource.id]
-        result = []
-        for start, stop, leave in (leaves & attendances):
-            hours = (stop - start).total_seconds() / 3600
-            result.append((start.date(), hours, leave))
-        return result
