@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from datetime import datetime, UTC
+from zoneinfo import ZoneInfo
 
 from odoo.tests.common import tagged, TransactionCase
 
@@ -27,8 +28,11 @@ class TestResourceCalendar(TransactionCase):
         })
         start_dt = datetime(2025, 6, 4, 18, 0, 0).astimezone(UTC)
         end_dt = datetime(2025, 6, 4, 21, 0, 0).astimezone(UTC)
+        resources_per_tz = {
+            ZoneInfo('America/New_York'): resource
+        }
         result_per_resource_id = calendar._attendance_intervals_batch(
-            start_dt, end_dt, resource
+            start_dt, end_dt, resources_per_tz
         )
         start, end, attendance = result_per_resource_id[resource.id]._items[0]
         # For a flexible resource, we expect the output times to match the
@@ -52,8 +56,11 @@ class TestResourceCalendar(TransactionCase):
         })
         start_dt = datetime(2025, 6, 4, 0, 0, 0).astimezone(UTC)
         end_dt = datetime(2025, 6, 4, 12, 0, 0).astimezone(UTC)
+        resources_per_tz = {
+            UTC: flex_resource
+        }
         result_per_resource_id = self.env['resource.calendar']._attendance_intervals_batch(
-            start_dt, end_dt, resources=flex_resource
+            start_dt, end_dt, resources_per_tz=resources_per_tz
         )
         start, end, _ = result_per_resource_id[flex_resource.id]._items[0]
 

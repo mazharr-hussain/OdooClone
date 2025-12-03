@@ -22,11 +22,10 @@ class TestResourceCommon(TransactionCase):
         return fields.Datetime.to_string(dt)
 
     @classmethod
-    def _define_calendar(cls, name, attendances, tz):
+    def _define_calendar(cls, name, attendances):
         return cls.env["resource.calendar"].create(
             {
                 "name": name,
-                "tz": tz,
                 "attendance_ids": [
                     (
                         0,
@@ -45,53 +44,52 @@ class TestResourceCommon(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.env.company.resource_calendar_id.tz = "Europe/Brussels"
+        cls.env.company.tz = "Europe/Brussels"
 
         # UTC+1 winter, UTC+2 summer
         cls.calendar_jean = cls._define_calendar(
-            "40 Hours", [(8, 16, i) for i in range(5)], "Europe/Brussels",
+            "40 Hours", [(8, 16, i) for i in range(5)],
         )
         # UTC+6
         cls.calendar_patel = cls._define_calendar(
             "38 Hours",
             sum((((9, 12, i), (13, 17, i)) for i in range(5)), ()),
-            "Etc/GMT-6",
         )
         # UTC-8 winter, UTC-7 summer
         cls.calendar_john = cls._define_calendar(
             "8+12 Hours",
             [(8, 16, 1), (8, 13, 4), (16, 23, 4)],
-            "America/Los_Angeles",
         )
 
         cls.calendar_paul = cls._define_calendar(
             "Morning and evening shifts",
             sum((((2, 7, i), (10, 16, i)) for i in range(5)), ()),
-            "America/Noronha",
         )
 
         cls.calendar_bob = cls._define_calendar(
             "Calendar with adjacent attendances",
             sum((((8, 12, i), (12, 16, i)) for i in range(5)), ()),
-            "Europe/Brussels",
         )
 
         # Employee is linked to a resource.resource via resource.mixin
         cls.jean = cls.env["resource.test"].create(
             {
                 "name": "Jean",
+                "tz": "Europe/Brussels",
                 "resource_calendar_id": cls.calendar_jean.id,
             },
         )
         cls.patel = cls.env["resource.test"].create(
             {
                 "name": "Patel",
+                "tz": "Etc/GMT-6",
                 "resource_calendar_id": cls.calendar_patel.id,
             },
         )
         cls.john = cls.env["resource.test"].create(
             {
                 "name": "John",
+                "tz": "America/Los_Angeles",
                 "resource_calendar_id": cls.calendar_john.id,
             },
         )
@@ -99,6 +97,7 @@ class TestResourceCommon(TransactionCase):
         cls.paul = cls.env["resource.test"].create(
             {
                 "name": "Paul",
+                "tz": "America/Noronha",
                 "resource_calendar_id": cls.calendar_paul.id,
             },
         )
@@ -106,6 +105,7 @@ class TestResourceCommon(TransactionCase):
         cls.bob = cls.env["resource.test"].create(
             {
                 "name": "Bob",
+                "tz": "Europe/Brussels",
                 "resource_calendar_id": cls.calendar_bob.id,
             },
         )

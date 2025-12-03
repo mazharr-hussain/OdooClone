@@ -17,7 +17,7 @@ class TestCompanyLeave(TransactionCase):
     def setUpClass(cls):
         super(TestCompanyLeave, cls).setUpClass()
         cls.company = cls.env['res.company'].create({'name': 'A company'})
-        cls.company.resource_calendar_id.tz = "Europe/Brussels"
+        cls.company.tz = "Europe/Brussels"
 
 
         cls.bank_holiday = cls.env['hr.leave.type'].create({
@@ -282,7 +282,7 @@ class TestCompanyLeave(TransactionCase):
             'date_to': date(2020, 4, 2),
         })
 
-        with self.assertQueryCount(__system__=1856):  # 770 community
+        with self.assertQueryCount(__system__=1950):  # 770 community
             # Original query count: 1987
             # Without tracking/activity context keys: 5154
             company_leave.action_generate_time_off()

@@ -4,8 +4,10 @@ from collections import defaultdict
 from datetime import date
 from dateutil.relativedelta import relativedelta
 from babel.dates import format_date, get_date_format
+from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models
+from odoo.addons.base.models.res_partner import _tz_get
 from odoo.exceptions import ValidationError
 from odoo.tools import get_lang, babel_locale_parse
 
@@ -143,7 +145,7 @@ class HrVersion(models.Model):
     hours_per_day = fields.Float(string="Hours per Day", inverse='_inverse_hours_per_day')
     is_flexible = fields.Boolean(compute='_compute_is_flexible', store=True, groups="hr.group_hr_user")
     is_fully_flexible = fields.Boolean(compute='_compute_is_flexible', store=True, groups="hr.group_hr_user")
-    tz = fields.Selection(related='employee_id.tz')
+    tz = fields.Selection(_tz_get, string='Timezone', required=True, default=lambda self: self.env.context.get('tz') or self.env.user.tz or 'UTC')
 
     # Contract Information
     contract_date_start = fields.Date('Contract Start Date', tracking=1, groups="hr.group_hr_manager")
@@ -617,10 +619,14 @@ class HrVersion(models.Model):
         return self_sudo.structure_type_id and self_sudo.structure_type_id.country_id.code == country_code
 
     def _get_tz(self):
-        if self.resource_calendar_id and self.resource_calendar_id.tz:
-            return self.resource_calendar_id.tz
-        else:
-            return self.tz
+        self.ensure_one()
+        return self.tz or self.employee_id.user_partner_id.tz or self.employee_id.company_id.tz or 'UTC'
+
+    def _get_resources_per_tz(self):
+        resources_per_tz = defaultdict(lambda: self.env['resource.resource'])
+        for version in self:
+            resources_per_tz[ZoneInfo(version._get_tz())] |= version.employee_id.resource_id
+        return dict(resources_per_tz)
 
     def action_open_version(self):
         self.ensure_one()

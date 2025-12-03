@@ -86,7 +86,6 @@ class TestResMixin(TestResourceCommon):
         # Calendar:
         # Every day 8-16
         self.jean.tz = 'Asia/Tokyo'
-        self.calendar_jean.tz = 'Europe/Brussels'
 
         result = self.jean._adjust_to_calendar(
             self.datetime_tz(2020, 4, 1, 0, 0, 0, tzinfo='Asia/Tokyo'),
@@ -375,7 +374,6 @@ class TestResMixin(TestResourceCommon):
         # change john's resource's timezone
         self.john.resource_id.tz = 'Europe/Brussels'
         self.assertEqual(self.john.tz, 'Europe/Brussels')
-        self.assertEqual(self.calendar_john.tz, 'America/Los_Angeles')
         working_time = self.john._list_work_time_per_day(
             self.datetime_tz(2018, 4, 9, 0, 0, 0, tzinfo=self.john.tz),
             self.datetime_tz(2018, 4, 13, 23, 59, 59, tzinfo=self.john.tz),

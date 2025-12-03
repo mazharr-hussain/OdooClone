@@ -76,7 +76,6 @@ class TestWorkEntry(TestWorkEntryBase):
         """ Test work entries with different timezone """
         hk_resource_calendar_id = self.env['resource.calendar'].create({
             'name': 'HK Calendar',
-            'tz': 'Asia/Hong_Kong',
             'hours_per_day': 8,
             'attendance_ids': [(5, 0, 0),
                 (0, 0, {'dayofweek': '0', 'hour_from': 7, 'hour_to': 11}),
@@ -98,6 +97,7 @@ class TestWorkEntry(TestWorkEntryBase):
             'contract_date_start': datetime(2023, 8, 1),
             'contract_date_end': False,
             'wage': 1000,
+            'tz': 'Asia/Hong_Kong',
         })
         self.env['resource.calendar.leaves'].create({
             'date_from': datetime(2023, 8, 2, 0, 0, 0).replace(tzinfo=ZoneInfo('Asia/Hong_Kong')).astimezone(UTC).replace(tzinfo=None),
@@ -115,7 +115,7 @@ class TestWorkEntry(TestWorkEntryBase):
         self.assertEqual(work_entries[1].duration, 8)
 
     def test_separate_overlapping_work_entries_by_type(self):
-        calendar = self.env['resource.calendar'].create({'name': 'Calendar', 'tz': 'Europe/Brussels'})
+        calendar = self.env['resource.calendar'].create({'name': 'Calendar'})
         employee = self.env['hr.employee'].create({
             'name': 'Test',
             'resource_calendar_id': calendar.id,
@@ -123,6 +123,7 @@ class TestWorkEntry(TestWorkEntryBase):
             'contract_date_start': datetime(2024, 9, 1),
             'contract_date_end': datetime(2024, 9, 30),
             'wage': 5000.0,
+            'tz': 'Europe/Brussels',
         })
         calendar.attendance_ids -= calendar.attendance_ids.filtered(lambda attendance: attendance.dayofweek == '0')
 

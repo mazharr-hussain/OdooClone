@@ -134,7 +134,6 @@ class TestCalendar(TestResourceCommon):
         calendar = self.env['resource.calendar'].create({
             'name': 'Standard 35 hours/week',
             'company_id': self.env.company.id,
-            'tz': 'UTC',
             'attendance_ids': [(5, 0, 0),
                 (0, 0, {'dayofweek': '0', 'hour_from': 8, 'hour_to': 12}),
                 (0, 0, {'dayofweek': '0', 'hour_from': 13, 'hour_to': 16}),
@@ -149,8 +148,8 @@ class TestCalendar(TestResourceCommon):
             ],
         })
         res = calendar.get_work_hours_count(
-            fields.Datetime.from_string('2017-05-03 14:03:00'),  # Wednesday (8:00-12:00, 13:00-16:00)
-            fields.Datetime.from_string('2017-05-04 11:03:00'),  # Thursday (8:00-12:00, 13:00-16:00)
+            self.datetime_tz(2017, 5, 3, 14, 3, 0, tzinfo='UTC'),   # Wednesday (8:00-12:00, 13:00-16:00)
+            self.datetime_tz(2017, 5, 4, 11, 3, 0, tzinfo='UTC'),   # Thursday (8:00-12:00, 13:00-16:00)
             compute_leaves=False)
         self.assertEqual(res, 5.0)
 
@@ -245,60 +244,63 @@ class TestCalendar(TestResourceCommon):
         # Tuesdays 8-16
         # Fridays 8-13 and 16-23
         dt = self.datetime_tz(2020, 4, 2, 7, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, resource=self.john.resource_id)
         self.assertFalse(calendar_dt, "It should not return any value for unattended days")
 
         dt = self.datetime_tz(2020, 4, 3, 7, 0, 0, tzinfo=self.john.tz)
         range_start = self.datetime_tz(2020, 4, 3, 8, 0, 0, tzinfo=self.john.tz)
         range_end = self.datetime_tz(2020, 4, 3, 19, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt, search_range=(range_start, range_end))
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, search_range=(range_start, range_end), resource=self.john.resource_id)
         self.assertFalse(calendar_dt, "It should not return any value if dt outside of range")
 
         dt = self.datetime_tz(2020, 4, 3, 7, 0, 0, tzinfo=self.john.tz)  # before
         start = self.datetime_tz(2020, 4, 3, 8, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, resource=self.john.resource_id)
         self.assertEqual(calendar_dt, start, "It should return the start of the day")
 
         dt = self.datetime_tz(2020, 4, 3, 10, 0, 0, tzinfo=self.john.tz)  # after
         start = self.datetime_tz(2020, 4, 3, 8, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, resource=self.john.resource_id)
         self.assertEqual(calendar_dt, start, "It should return the start of the closest attendance")
 
         dt = self.datetime_tz(2020, 4, 3, 7, 0, 0, tzinfo=self.john.tz)  # before
         end = self.datetime_tz(2020, 4, 3, 13, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt, match_end=True)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, match_end=True, resource=self.john.resource_id)
         self.assertEqual(calendar_dt, end, "It should return the end of the closest attendance")
 
         dt = self.datetime_tz(2020, 4, 3, 14, 0, 0, tzinfo=self.john.tz)  # after
         end = self.datetime_tz(2020, 4, 3, 13, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt, match_end=True)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, match_end=True, resource=self.john.resource_id)
         self.assertEqual(calendar_dt, end, "It should return the end of the closest attendance")
 
         dt = self.datetime_tz(2020, 4, 3, 0, 0, 0, tzinfo=self.john.tz)
         start = self.datetime_tz(2020, 4, 3, 8, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, resource=self.john.resource_id)
         self.assertEqual(calendar_dt, start, "It should return the start of the closest attendance")
 
         dt = self.datetime_tz(2020, 4, 3, 23, 59, 59, tzinfo=self.john.tz)
         end = self.datetime_tz(2020, 4, 3, 23, 0, 0, tzinfo=self.john.tz)
-        calendar_dt = self.calendar_john._get_closest_work_time(dt, match_end=True)
+        calendar_dt = self.calendar_john._get_closest_work_time(dt, match_end=True, resource=self.john.resource_id)
         self.assertEqual(calendar_dt, end, "It should return the end of the closest attendance")
 
     def test_attendance_interval_edge_tz(self):
         # When genereting the attendance intervals in an edge timezone, the last interval shouldn't
         # be truncated if the timezone is correctly set
         self.env.user.tz = "America/Los_Angeles"
-        self.calendar_jean.tz = "America/Los_Angeles"
         attendances = self.calendar_jean._attendance_intervals_batch(
             datetime.combine(date(2023, 1, 1), datetime.min.time(), tzinfo=UTC),
-            datetime.combine(date(2023, 1, 31), datetime.max.time(), tzinfo=UTC))
+            datetime.combine(date(2023, 1, 31), datetime.max.time(), tzinfo=UTC),
+            resources_per_tz={ZoneInfo("America/Los_Angeles"): self.jean.resource_id}
+        )
         last_attendance = list(attendances[False])[-1]
         self.assertEqual(last_attendance[0].replace(tzinfo=None), datetime(2023, 1, 31, 8))
         self.assertEqual(last_attendance[1].replace(tzinfo=None), datetime(2023, 1, 31, 15, 59, 59, 999999))
 
         attendances = self.calendar_jean._attendance_intervals_batch(
             datetime.combine(date(2023, 1, 1), datetime.min.time(), tzinfo=ZoneInfo("America/Los_Angeles")),
-            datetime.combine(date(2023, 1, 31), datetime.max.time(), tzinfo=ZoneInfo("America/Los_Angeles")))
+            datetime.combine(date(2023, 1, 31), datetime.max.time(), tzinfo=ZoneInfo("America/Los_Angeles")),
+            resources_per_tz={ZoneInfo("America/Los_Angeles"): self.jean.resource_id}
+        )
         last_attendance = list(attendances[False])[-1]
         self.assertEqual(last_attendance[0].replace(tzinfo=None), datetime(2023, 1, 31, 8))
         self.assertEqual(last_attendance[1].replace(tzinfo=None), datetime(2023, 1, 31, 16))
@@ -331,7 +333,6 @@ class TestCalendar(TestResourceCommon):
         # Define a mid time
         resource_calendar = self.env['resource.calendar'].create({
             'name': 'Calendar Mid-Time',
-            'tz': "Europe/Brussels",
             'full_time_required_hours': 40,
             'attendance_ids': [
                 (0, 0, {'dayofweek': '0', 'hour_from': 8, 'hour_to': 12}),

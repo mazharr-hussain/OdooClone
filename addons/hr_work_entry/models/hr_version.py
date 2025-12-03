@@ -105,28 +105,29 @@ class HrVersion(models.Model):
             for version in fully_flex_versions:
                 result.update({version.employee_id.resource_id.id: Intervals([(start_dt, end_dt, self.env['resource.calendar.attendance'])])})
             remaining_versions = versions - fully_flex_versions
+            resources_per_tz = remaining_versions._get_resources_per_tz()
             if remaining_versions:
                 result.update(calendar._attendance_intervals_batch(
                     start_dt,
                     end_dt,
-                    resources=remaining_versions.employee_id.resource_id,
+                    resources_per_tz=resources_per_tz,
                 ))
         return result
 
     def _get_lunch_intervals(self, start_dt, end_dt):
         # {resource: intervals}
-        employees_by_calendar = defaultdict(lambda: self.env['hr.employee'])
+        versions_by_calendar = defaultdict(lambda: self.env['hr.employee'])
         for version in self:
-            employees_by_calendar[version.resource_calendar_id] |= version.employee_id
+            versions_by_calendar[version.resource_calendar_id] |= version
         result = {}
-        for calendar, employees in employees_by_calendar.items():
+        for calendar, versions in versions_by_calendar.items():
             if not calendar:
                 continue
+            resources_per_tz = versions._get_resources_per_tz()
             result.update(calendar._attendance_intervals_batch(
                 start_dt,
                 end_dt,
-                resources=employees.resource_id,
-                tz=ZoneInfo(calendar.tz),
+                resources_per_tz=resources_per_tz,
                 lunch=True,
             ))
         return result
@@ -182,7 +183,7 @@ class HrVersion(models.Model):
             employee = version.employee_id
             calendar = version.resource_calendar_id
             resource = employee.resource_id
-            tz = ZoneInfo(resource.tz)
+            tz = ZoneInfo(version._get_tz())
             attendances = attendances_by_resource[resource.id]
 
             # Other calendars: In case the employee has declared time off in another calendar
@@ -236,8 +237,9 @@ class HrVersion(models.Model):
                 one_day_worked_leaves = Intervals([l for l in worked_leaves if l[0].date() == l[1].date()], keep_distinct=True)
                 multi_day_leaves = leaves - one_day_leaves
                 multi_day_worked_leaves = worked_leaves - one_day_worked_leaves
+                resources_per_tz = version._get_resources_per_tz()
                 static_attendances = calendar._attendance_intervals_batch(
-                    start_dt, end_dt, resources=resource, tz=tz)[resource.id]
+                    start_dt, end_dt, resources_per_tz=resources_per_tz)[resource.id]
                 real_leaves = (static_attendances & multi_day_leaves) | one_day_leaves
                 real_worked_leaves = (static_attendances & multi_day_worked_leaves) | one_day_worked_leaves
 
@@ -247,8 +249,9 @@ class HrVersion(models.Model):
                 real_leaves = attendances - real_attendances - real_worked_leaves
             else:
                 # In the case of attendance based versions use regular attendances to generate leave intervals
+                resources_per_tz = version._get_resources_per_tz()
                 static_attendances = calendar._attendance_intervals_batch(
-                    start_dt, end_dt, resources=resource, tz=tz)[resource.id]
+                    start_dt, end_dt, resources_per_tz=resources_per_tz)[resource.id]
                 real_leaves = static_attendances & leaves
                 real_worked_leaves = static_attendances & worked_leaves
 
@@ -343,7 +346,7 @@ class HrVersion(models.Model):
             version_vals = []
             versions_by_tz = defaultdict(lambda: self.env['hr.version'])
             for version in self:
-                versions_by_tz[version.resource_calendar_id.tz] += version
+                versions_by_tz[version._get_tz()] += version
             for version_tz, versions in versions_by_tz.items():
                 tz = ZoneInfo(version_tz) if version_tz else UTC
                 version_vals += versions._get_version_work_entries_values(
@@ -395,7 +398,7 @@ class HrVersion(models.Model):
         for version in self:
             versions_by_company_tz[
                 version.company_id,
-                (version.resource_calendar_id or version.employee_id).tz,
+                version.tz or version.employee_id.user_id.tz,
             ] += version
         new_work_entries = self.env['hr.work.entry']
         for (company, version_tz), versions in versions_by_company_tz.items():
@@ -518,7 +521,7 @@ class HrVersion(models.Model):
             if version_id in tz_by_version:
                 return tz_by_version[version_id]
             version = self.env['hr.version'].browse(version_id)
-            tz = version.resource_calendar_id.tz or version.employee_id.resource_calendar_id.tz or version.company_id.resource_calendar_id.tz
+            tz = version._get_tz()
             if not tz:
                 raise UserError(_('Missing timezone for work entries generation.'))
             tz = ZoneInfo(tz)

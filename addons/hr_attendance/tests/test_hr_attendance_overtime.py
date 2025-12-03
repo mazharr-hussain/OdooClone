@@ -14,13 +14,6 @@ class TestHrAttendanceOvertime(HttpCase):
 
     @classmethod
     def setUpClass(cls):
-        def set_calendar_and_tz(employee, tz):
-            calendar = employee.resource_calendar_id.copy()
-            calendar.write({
-                'name': f'Default Calendar ({tz})',
-                'tz': tz,
-            })
-            employee.resource_calendar_id = calendar
         super().setUpClass()
         cls.ruleset = cls.env['hr.attendance.overtime.ruleset'].create({
             'name': 'Ruleset schedule quantity',
@@ -38,11 +31,11 @@ class TestHrAttendanceOvertime(HttpCase):
             # 'overtime_company_threshold': 10,
             # 'overtime_employee_threshold': 10,
         })
-        cls.company.resource_calendar_id.tz = 'Europe/Brussels'
+        cls.company.tz = 'Europe/Brussels'
         cls.company_1 = cls.env['res.company'].create({
             'name': 'Overtime Inc.',
         })
-        cls.company_1.resource_calendar_id.tz = 'Europe/Brussels'
+        cls.company_1.tz = 'Europe/Brussels'
         cls.user = new_test_user(cls.env, login='fru', groups='base.group_user,hr_attendance.group_hr_attendance_manager', company_id=cls.company.id).with_company(cls.company)
         cls.employee = cls.env['hr.employee'].create({
             'name': "Marie-Edouard De La Court",
@@ -72,7 +65,7 @@ class TestHrAttendanceOvertime(HttpCase):
             'resource_calendar_id': cls.company.resource_calendar_id.id,
             'ruleset_id': cls.ruleset.id
         })
-        set_calendar_and_tz(cls.jpn_employee, 'Asia/Tokyo')
+        cls.jpn_employee.tz = 'Asia/Tokyo'
 
         cls.honolulu_employee = cls.env['hr.employee'].create({
             'name': 'Susan',
@@ -83,7 +76,7 @@ class TestHrAttendanceOvertime(HttpCase):
             'resource_calendar_id': cls.company.resource_calendar_id.id,
             'ruleset_id': cls.ruleset.id
         })
-        set_calendar_and_tz(cls.honolulu_employee, 'Pacific/Honolulu')
+        cls.honolulu_employee.tz = 'Pacific/Honolulu'
 
         cls.europe_employee = cls.env['hr.employee'].with_company(cls.company_1).create({
             'name': 'Schmitt',
@@ -94,7 +87,7 @@ class TestHrAttendanceOvertime(HttpCase):
             'resource_calendar_id': cls.company_1.resource_calendar_id.id,
             'ruleset_id': cls.ruleset.id
         })
-        set_calendar_and_tz(cls.europe_employee, 'Europe/Brussels')
+        cls.europe_employee.tz = 'Europe/Brussels'
 
         cls.no_contract_employee = cls.env['hr.employee'].create({
             'name': 'No Contract',
@@ -513,7 +506,7 @@ class TestHrAttendanceOvertime(HttpCase):
             'auto_check_out': True,
             'auto_check_out_tolerance': 1
         })
-        self.jpn_employee.resource_calendar_id.tz = 'Asia/Tokyo'  # UTC+9
+        self.jpn_employee.tz = 'Asia/Tokyo'  # UTC+9
         self.jpn_employee.resource_calendar_id.attendance_ids.filtered(lambda a: a.dayofweek == "4" and a.day_period == "afternoon").unlink()
 
         attendances_jpn = self.env['hr.attendance'].create([
@@ -830,6 +823,7 @@ class TestHrAttendanceOvertime(HttpCase):
 
     def test_overtime_rule_timing(self):
         version = self.employee._get_version(date(2025, 8, 20))
+        version.tz = 'Europe/Brussels'
         ruleset = self.env['hr.attendance.overtime.ruleset'].create({
             'name': 'Test Timing Ruleset',
             'rule_ids': [

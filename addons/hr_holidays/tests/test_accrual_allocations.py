@@ -533,7 +533,6 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                 }))
             calendar_emp = self.env['resource.calendar'].create({
                 'name': '40 Hours',
-                'tz': self.employee_emp.tz,
                 'attendance_ids': attendances,
             })
             self.employee_emp.resource_calendar_id = calendar_emp.id
@@ -2702,7 +2701,6 @@ class TestAccrualAllocations(TestHrHolidaysCommon):
                 ])
             calendar_emp = self.env['resource.calendar'].create({
                 'name': '20 Hours',
-                'tz': self.employee_hrmanager.tz,
                 'attendance_ids': attendances,
             })
             self.employee_hrmanager.resource_calendar_id = calendar_emp.id

@@ -107,7 +107,6 @@ class TestLeaveRequests(TestHrHolidaysCommon):
 
         cls.irregular_calendar = cls.env['resource.calendar'].create({
             'name': 'Irregular Calendar With Gaps',
-            'tz': 'Europe/Brussels',
             'company_id': False,
             'attendance_ids': [(5, 0, 0),
                 ## Hours Per Week: 33, Avg hours_per_day = 6.6, 75% = 4.95
@@ -433,7 +432,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
     def test_timezone_company_leave_request(self):
         """ Create a leave request for a company in another timezone """
         company = self.env['res.company'].create({'name': "Hergé"})
-        company.resource_calendar_id.tz = 'Australia/Sydney'  # GMT+12
+        company.tz = 'Australia/Sydney'  # GMT+12
         leave = self.env['hr.leave'].new({
             'employee_id': self.employee_emp.id,
             'holiday_status_id': self.holidays_type_1.id,
@@ -1901,6 +1900,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
     def test_unified_time_off_half_day_scenarios_irregular_calendar(self):
         employee = self.employee_emp
         employee.resource_calendar_id = self.irregular_calendar
+        employee.tz = 'Europe/Brussels'
 
         irregular_leave = self.env['hr.leave'].with_user(self.user_employee_id).create({
             'name': 'Monday and Tuesday Morning',
@@ -2006,6 +2006,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
 
         employee = self.employee_emp
         employee.resource_calendar_id = self.irregular_calendar
+        employee.tz = 'Europe/Brussels'
 
         irregular_leave = self.env['hr.leave'].with_user(self.user_employee_id).create({
             'name': 'Hour in Monday and all Tuesday',

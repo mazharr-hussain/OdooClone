@@ -14,16 +14,17 @@ class TestHrCalendarCommon(common.TransactionCase):
         cls.company_A, cls.company_B = cls.env['res.company'].create([
             {
                 'name': 'Test company A',
+                'tz': "Europe/Brussels",
             },
             {
                 'name': 'Test company B',
+                'tz': "Europe/Brussels",
             },
         ])
         cls.env.user.company_id = cls.company_A
 
         cls.calendar_35h, cls.calendar_28h, cls.calendar_35h_night = cls.env['resource.calendar'].create([
             {
-                'tz': "Europe/Brussels",
                 'name': '35h calendar',
                 'hours_per_day': 7.0,
                 'attendance_ids': [
@@ -40,7 +41,6 @@ class TestHrCalendarCommon(common.TransactionCase):
                 ],
             },
             {
-                'tz': "Europe/Brussels",
                 'name': '28h calendar',
                 'attendance_ids': [
                     (0, 0, {'dayofweek': '1', 'hour_from': 8, 'hour_to': 12}),
@@ -54,7 +54,6 @@ class TestHrCalendarCommon(common.TransactionCase):
                 ],
             },
             {
-                'tz': "Europe/Brussels",
                 'name': 'night calendar',
                 'attendance_ids': [
                     (0, 0, {'dayofweek': '0', 'hour_from': 15, 'hour_to': 22}),
@@ -131,15 +130,16 @@ class TestHrContractCalendarCommon(common.TransactionCase):
         cls.company_A, cls.company_B = cls.env['res.company'].create([
             {
                 'name': 'Test company A',
+                'tz': "Europe/Brussels",
             },
             {
                 'name': 'Test company B',
+                'tz': "Europe/Brussels",
             },
         ])
         cls.env.user.company_id = cls.company_A
         cls.calendar_35h, cls.calendar_28h, cls.calendar_35h_night = cls.env['resource.calendar'].create([
             {
-                'tz': "Europe/Brussels",
                 'name': '35h calendar',
                 'hours_per_day': 7.0,
                 'attendance_ids': [
@@ -156,7 +156,6 @@ class TestHrContractCalendarCommon(common.TransactionCase):
                 ],
             },
             {
-                'tz': "Europe/Brussels",
                 'name': '28h calendar',
                 'attendance_ids': [
                     (0, 0, {'dayofweek': '1', 'hour_from': 8, 'hour_to': 12}),
@@ -170,7 +169,6 @@ class TestHrContractCalendarCommon(common.TransactionCase):
                 ],
             },
             {
-                'tz': "Europe/Brussels",
                 'name': 'night calendar',
                 'attendance_ids': [
                     (0, 0, {'dayofweek': '0', 'hour_from': 15, 'hour_to': 22}),

@@ -102,10 +102,11 @@ class ResourceCalendarLeaves(models.Model):
         results = defaultdict(lambda: defaultdict(lambda: defaultdict(lambda: defaultdict(float))))
         for calendar_id, cal_attendance_intervals_params_entry in cal_attendance_intervals_dict.items():
             calendar = calendars_dict[calendar_id] if calendar_id else self.env['resource.calendar']
+            resources_per_tz = cal_attendance_intervals_params_entry['resources']._get_resources_per_tz()
             work_hours_intervals = calendar._attendance_intervals_batch(
                 cal_attendance_intervals_params_entry['date_from'],
                 cal_attendance_intervals_params_entry['date_to'],
-                cal_attendance_intervals_params_entry['resources'],
+                resources_per_tz,
             )
             for leave in cal_attendance_intervals_params_entry['leaves']:
                 for resource_id in cal_attendance_intervals_params_entry['resources'].ids or [False]:

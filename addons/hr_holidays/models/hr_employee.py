@@ -122,16 +122,18 @@ class HrEmployee(models.Model):
             periods = self._get_calendar_periods(dt.date(), dt.date() + timedelta(days=lookahead_day))
             if not periods:
                 calendar = self.resource_calendar_id or self.company_id.resource_calendar_id
+                resources_per_tz = self._get_resources_per_tz(dt)
                 work_intervals = calendar._work_intervals_batch(
-                    dt, dt + timedelta(days=lookahead_day), resources=self.resource_id)
+                    dt, dt + timedelta(days=lookahead_day), resources_per_tz=resources_per_tz)
             else:
                 for start, end, calendar in periods[self]:
                     calendar = calendar or self.company_id.resource_calendar_id
-                    ctz = ZoneInfo(calendar.tz)
+                    ctz = ZoneInfo(self._get_tz(start))
+                    resources_per_tz = self._get_resources_per_tz(start)
                     work_intervals = calendar._work_intervals_batch(
                         datetime.combine(start, time.min, ctz),
                         datetime.combine(end, time.max, ctz),
-                        resources=self.resource_id)
+                        resources_per_tz=resources_per_tz)
             if work_intervals.get(self.resource_id.id) and work_intervals[self.resource_id.id]._items:
                 # return start time of the earliest interval
                 return work_intervals[self.resource_id.id]._items[0][0]

@@ -15,6 +15,7 @@ class ResourceResource(models.Model):
 
     user_id = fields.Many2one(copy=False)
     employee_id = fields.One2many('hr.employee', 'resource_id', check_company=True, context={'active_test': False})
+    tz = fields.Selection(compute='_compute_tz', inverse='_inverse_tz', store=True, readonly=False)
 
     job_title = fields.Char(compute='_compute_job_title', compute_sudo=True)
     department_id = fields.Many2one('hr.department', compute='_compute_department_id', compute_sudo=True)
@@ -24,6 +25,15 @@ class ResourceResource(models.Model):
     show_hr_icon_display = fields.Boolean(related='employee_id.show_hr_icon_display')
     hr_icon_display = fields.Selection(related='employee_id.hr_icon_display')
     calendar_id = fields.Many2one(inverse='_inverse_calendar_id')
+
+    @api.depends('employee_id.version_id.tz')
+    def _compute_tz(self):
+        for resource in self.filtered('employee_id'):
+            resource.tz = resource.employee_id.version_id.tz
+
+    def _inverse_tz(self):
+        for resource in self.filtered('employee_id'):
+            resource.employee_id.version_id.tz = resource.tz
 
     @api.depends('employee_id')
     def _compute_job_title(self):

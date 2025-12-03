@@ -80,7 +80,7 @@ class TestHrEmployee(TestHrCommon):
 
     def test_employee_resource(self):
         _tz = 'Pacific/Apia'
-        self.res_users_hr_officer.company_id.resource_calendar_id.tz = _tz
+        self.res_users_hr_officer.company_id.tz = _tz
         Employee = self.env['hr.employee'].with_user(self.res_users_hr_officer)
         employee_form = Form(Employee)
         employee_form.name = 'Raoul Grosbedon'
@@ -123,7 +123,7 @@ class TestHrEmployee(TestHrCommon):
     def test_employee_from_user(self):
         _tz = 'Pacific/Apia'
         _tz2 = 'America/Tijuana'
-        self.res_users_hr_officer.company_id.resource_calendar_id.tz = _tz
+        self.res_users_hr_officer.company_id.tz = _tz
         self.res_users_hr_officer.tz = _tz2
         Employee = self.env['hr.employee'].with_user(self.res_users_hr_officer)
         employee_form = Form(Employee)

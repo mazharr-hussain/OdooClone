@@ -72,11 +72,11 @@ class TestResource(TestResourceCommon):
         end = datetime(2021, 7, 16, 23, 59, 59).replace(tzinfo=UTC)
         _, calendars_intervals = self.env['resource.resource']._get_valid_work_intervals(start, end, calendars)
         sum_work_intervals_jean = sum_intervals(calendars_intervals[self.calendar_jean.id])
-        self.assertEqual(58, sum_work_intervals_jean, "Sum of the work intervals for the calendar of jean should be 40h+18h = 58h")
+        self.assertEqual(60, sum_work_intervals_jean, "Sum of the work intervals for the calendar of jean should be 40h+20h = 60h")
         sum_work_intervals_john = sum_intervals(calendars_intervals[self.calendar_john.id])
-        self.assertEqual(26 - 1 / 3600, sum_work_intervals_john, "Sum of the work intervals for the calendar of john should be 20h+6h-1s = 25h59m59s")
+        self.assertEqual(32, sum_work_intervals_john, "Sum of the work intervals for the calendar of john should be 24h+8h = 32h")
         sum_work_intervals_patel = sum_intervals(calendars_intervals[self.calendar_patel.id])
-        self.assertEqual(49, sum_work_intervals_patel, "Sum of the work intervals for the calendar of patel should be 14+35h = 49h")
+        self.assertEqual(53, sum_work_intervals_patel, "Sum of the work intervals for the calendar of patel should be 4h+14h+35h = 53h")
 
     def test_resource_without_calendar(self):
         resource = self.env['resource.resource'].create({

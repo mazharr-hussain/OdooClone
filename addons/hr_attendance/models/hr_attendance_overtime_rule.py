@@ -214,6 +214,7 @@ class HrAttendanceOvertimeRule(models.Model):
                 for att in attendances
             ]
             resource = attendances.employee_id.resource_id
+            resources_per_tz = attendances.employee_id._get_resources_per_tz(start_dt)
             # Just use last version for now
             last_version = version_map[employee][max(attendances.mapped('date'))]
             tz = ZoneInfo(last_version._get_tz())
@@ -227,8 +228,7 @@ class HrAttendanceOvertimeRule(models.Model):
                         in work_schedule._attendance_intervals_batch(
                             start_dt.replace(tzinfo=UTC),
                             end_dt.replace(tzinfo=UTC),
-                            resource,
-                            tz=tz,
+                            resources_per_tz,
                             lunch=lunch,
                         )[resource.id]
                     )
@@ -238,8 +238,7 @@ class HrAttendanceOvertimeRule(models.Model):
                 leave_intervals = last_version.resource_calendar_id._leave_intervals_batch(
                     start_dt.replace(tzinfo=UTC),
                     end_dt.replace(tzinfo=UTC),
-                    resource,
-                    tz=tz,
+                    resources_per_tz,
                 )[resource.id]
                 overtime_intervals = Intervals(attendance_intervals, keep_distinct=True) & leave_intervals
 

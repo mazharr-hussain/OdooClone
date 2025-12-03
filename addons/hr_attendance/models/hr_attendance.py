@@ -176,9 +176,8 @@ class HrAttendance(models.Model):
             between check_in and check_out, without taking into account the lunch_interval"""
         for attendance in self:
             if attendance.check_out and attendance.check_in and attendance.employee_id:
-                calendar = attendance._get_employee_calendar()
                 resource = attendance.employee_id.resource_id
-                tz = ZoneInfo(resource.tz) if not calendar else ZoneInfo(calendar.tz)
+                tz = ZoneInfo(attendance.employee_id._get_tz(attendance.check_in))
                 check_in_tz = attendance.check_in.astimezone(tz)
                 check_out_tz = attendance.check_out.astimezone(tz)
                 lunch_intervals = []
@@ -246,8 +245,8 @@ class HrAttendance(models.Model):
         # Returns a tuple containing the datetime in naive UTC of the employee's start of the day
         # and the date it was for that employee
         if not dt.tzinfo:
-            calendar_tz = employee._get_calendar_tz_batch(dt)[employee.id]
-            date_employee_tz = dt.replace(tzinfo=UTC).astimezone(ZoneInfo(calendar_tz))
+            employee_tz = employee._get_tz(dt)[employee.id]
+            date_employee_tz = dt.replace(tzinfo=UTC).astimezone(ZoneInfo(employee_tz))
         else:
             date_employee_tz = dt
         start_day_employee_tz = date_employee_tz.replace(hour=0, minute=0, second=0)

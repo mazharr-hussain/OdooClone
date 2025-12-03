@@ -15,7 +15,7 @@ class TestAttendances(TestHrCommon):
     def setUpClass(cls):
         super().setUpClass()
 
-        cls.env.company.resource_calendar_id.tz = "Europe/Brussels"
+        cls.env.company.tz = "Europe/Brussels"
 
         contract_now = cls.employee.create_version({
             'wage': 1,
@@ -26,7 +26,6 @@ class TestAttendances(TestHrCommon):
         resource_calendar_half_time = cls.env['resource.calendar'].create([{
             'name': "Test Calendar: Half Time",
             'company_id': cls.env.company.id,
-            'tz': "Europe/Brussels",
             'attendance_ids': [(5, 0, 0)] + [(0, 0, {
                 'dayofweek': dayofweek,
                 'hour_from': hour_from,

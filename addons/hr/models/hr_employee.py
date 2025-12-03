@@ -1464,10 +1464,10 @@ class HrEmployee(models.Model):
         if not self.name:
             self.name = self.user_id.name
 
-    @api.onchange('resource_calendar_id')
+    @api.onchange('company_id')
     def _onchange_timezone(self):
-        if self.resource_calendar_id and not self.tz:
-            self.tz = self.resource_calendar_id.tz
+        if self.company_id and not self.tz:
+            self.tz = self.company_id.tz
 
     def _remove_work_contact_id(self, user, employee_company):
         """ Remove work_contact_id for previous employee if the user is assigned to a new employee """
@@ -1760,41 +1760,24 @@ class HrEmployee(models.Model):
         for employee in self:
             employee.barcode = '041'+"".join(choice(digits) for i in range(9))
 
-    def _get_tz(self):
+    def _get_resources_per_tz(self, date=None):
+        resources_per_tz = defaultdict(lambda: self.env['resource.resource'])
+        for employee in self:
+            resources_per_tz[ZoneInfo(employee._get_tz(date=date))] |= employee.resource_id
+        return dict(resources_per_tz)
+
+    def _get_tz(self, date=None):
         self.ensure_one()
-        return self.resource_calendar_id.tz or\
-               self.tz or\
-               self.company_id.resource_calendar_id.tz or\
-               'UTC'
+        tz = self.tz
+        if date:
+            date = fields.Date.to_date(date)
+            tz = self.sudo()._get_version(date).tz
+        return tz or self.user_partner_id.tz or self.company_id.tz or 'UTC'
 
-    def _get_tz_batch(self):
-        # Finds the first valid timezone in his tz, his work hours tz,
-        #  the company calendar tz or UTC
+    def _get_tz_batch(self, date=None):
+        # Finds the first valid timezone in his tz, his partner tz or UTC
         # Returns a dict {employee_id: tz}
-        return {emp.id: emp._get_tz() for emp in self}
-
-    def _get_calendar_tz_batch(self, dt=None):
-        """ Return a mapping { employee id : employee's effective schedule's (at dt) timezone }
-        """
-        employees_by_id = self.grouped('id')
-        if not dt:
-            calendars = self._get_calendars()
-            return {
-                emp_id: calendar.sudo().tz or employees_by_id[emp_id].tz \
-                    for emp_id, calendar in calendars.items()
-            }
-
-        employees_by_tz = self.grouped(lambda emp: emp._get_tz())
-
-        employee_timezones = {}
-        for tz, employee_ids in employees_by_tz.items():
-            date_at = dt.replace(tzinfo=ZoneInfo(tz)).date()
-            calendars = self._get_calendars(date_at)
-            employee_timezones |= {
-                emp_id: cal.sudo().tz or employees_by_id[emp_id].tz \
-                    for emp_id, cal in calendars.items()
-            }
-        return employee_timezones
+        return {emp.id: emp._get_tz(date=date) for emp in self}
 
     def _get_calendars(self, date_from=None):
         res = super()._get_calendars(date_from=date_from)
@@ -1910,17 +1893,19 @@ class HrEmployee(models.Model):
             valid_versions = self.sudo()._get_versions_with_contract_overlap_with_period(start.date(), stop.date())
             if not valid_versions:
                 calendar = self.resource_calendar_id or self.company_id.resource_calendar_id
-                return calendar._attendance_intervals_batch(start, stop, self.resource_id, lunch=True)[self.resource_id.id]
+                resources_per_tz = self._get_resources_per_tz()
+                return calendar._attendance_intervals_batch(start, stop, resources_per_tz, lunch=True)[self.resource_id.id]
             employee_tz = ZoneInfo(self.tz) if self.tz else None
             duration_data = Intervals()
             for version in valid_versions:
                 version_start = datetime.combine(version.date_start, time.min, employee_tz)
                 version_end = datetime.combine(version.date_end or date.max, time.max, employee_tz)
                 calendar = version.resource_calendar_id or version.company_id.resource_calendar_id
+                resources_per_tz = version._get_resources_per_tz()
                 lunch_intervals = calendar._attendance_intervals_batch(
                     max(start, version_start),
                     min(stop, version_end),
-                    resources=self.resource_id,
+                    resources_per_tz=resources_per_tz,
                     lunch=True)[self.resource_id.id]
                 duration_data = duration_data | lunch_intervals
             return duration_data
@@ -1939,11 +1924,11 @@ class HrEmployee(models.Model):
         employee_tz = ZoneInfo(self.tz) if self.tz else None
         if not valid_versions:
             calendar = self.resource_calendar_id or self.company_id.resource_calendar_id
+            resources_per_tz = self._get_resources_per_tz(date_from)
             calendar_intervals = calendar._work_intervals_batch(
                 date_from,
                 date_to,
-                tz=employee_tz,
-                resources=self.resource_id,
+                resources_per_tz=resources_per_tz,
                 compute_leaves=True,
                 domain=[('company_id', 'in', [False, self.company_id.id])])[self.resource_id.id]
             return calendar_intervals
@@ -1955,11 +1940,11 @@ class HrEmployee(models.Model):
             version_end = datetime.combine(version.date_end or date.max, time.max, employee_tz)
             calendar = version.resource_calendar_id or version.company_id.resource_calendar_id
             start_date = version_start if version_prev < version_start else contract_start
+            resources_per_tz = version._get_resources_per_tz()
             version_intervals = calendar._work_intervals_batch(
                                     max(date_from, start_date),
                                     min(date_to, version_end),
-                                    tz=employee_tz,
-                                    resources=self.resource_id,
+                                    resources_per_tz=resources_per_tz,
                                     compute_leaves=True,
                                     domain=[('company_id', 'in', [False, self.company_id.id]), ('time_type', '=', 'leave')])[self.resource_id.id]
             duration_data = duration_data | version_intervals
@@ -1971,7 +1956,7 @@ class HrEmployee(models.Model):
         employee_tz = ZoneInfo(self.tz) if self.tz else None
         if not valid_versions:
             calendar = self.resource_calendar_id or self.company_id.resource_calendar_id
-            return calendar.with_context(employee_timezone=employee_tz).get_work_duration_data(
+            return calendar.get_work_duration_data(
                 date_from,
                 date_to,
                 domain=[('company_id', 'in', [False, self.company_id.id])])
@@ -1981,7 +1966,6 @@ class HrEmployee(models.Model):
             version_end = datetime.combine(version.date_end or date.max, time.max, employee_tz)
             calendar = version.resource_calendar_id or version.company_id.resource_calendar_id
             version_duration_data = calendar\
-                .with_context(employee_timezone=employee_tz)\
                 .get_work_duration_data(
                     max(date_from, version_start),
                     min(date_to, version_end),

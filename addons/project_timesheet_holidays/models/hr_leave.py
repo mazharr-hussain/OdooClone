@@ -33,16 +33,15 @@ class HrLeave(models.Model):
                 continue
 
             employee = leave.employee_id
-            calendar = employee.resource_calendar_id
-            tz = (calendar or employee).tz
+            tz = employee._get_tz()
 
             if employee.sudo().is_fully_flexible or not tz:
                 continue
 
-            calendar_timezone = ZoneInfo(tz)
+            employee_timezone = ZoneInfo(tz)
 
-            if employee.sudo().is_flexible and (leave.leave_type_request_unit == 'hour' or leave.leave_type_request_unit == 'half_day' or leave.date_from.date() == leave.date_to.date()):
-                leave_date = leave.date_from.astimezone(calendar_timezone).date()
+            if employee.sudo().is_flexible and (leave.request_unit_hours or leave.request_unit_half or leave.date_from.date() == leave.date_to.date()):
+                leave_date = leave.date_from.astimezone(employee_timezone).date()
                 if leave.leave_type_request_unit == 'hour':
                     hours = leave.request_hour_to - leave.request_hour_from
                 elif leave.leave_type_request_unit == 'half_day':

@@ -72,9 +72,8 @@ class ResourceResource(models.Model):
             if values.get('company_id') and not 'calendar_id' in values:
                 values['calendar_id'] = self.env['res.company'].browse(values['company_id']).resource_calendar_id.id
             if not values.get('tz'):
-                # retrieve timezone on user or calendar
-                tz = (self.env['res.users'].browse(values.get('user_id')).tz or
-                      self.env['resource.calendar'].browse(values.get('calendar_id')).tz)
+                # retrieve timezone on user
+                tz = self.env['res.users'].browse(values.get('user_id')).tz
                 if tz:
                     values['tz'] = tz
         return super().create(vals_list)
@@ -160,7 +159,8 @@ class ResourceResource(models.Model):
         for calendar, resources in calendar_mapping.items():
             if not calendar:
                 continue
-            resources_unavailable_intervals = calendar._unavailable_intervals_batch(start_datetime, end_datetime, resources, tz=ZoneInfo(calendar.tz))
+            resources_per_tz = resources._get_resources_per_tz()
+            resources_unavailable_intervals = calendar._unavailable_intervals_batch(start_datetime, end_datetime, resources_per_tz)
             resource_mapping.update(resources_unavailable_intervals)
         return resource_mapping
 
@@ -210,7 +210,8 @@ class ResourceResource(models.Model):
                     resource_work_intervals[resource.id] |= Intervals([(start, end, self.env['resource.calendar.attendance'])])
                 continue
             # For each calendar used by the resources, retrieve the work intervals for every resources using it
-            work_intervals_batch = calendar._work_intervals_batch(start, end, resources=resources, compute_leaves=compute_leaves)
+            resources_per_tz = resources._get_resources_per_tz()
+            work_intervals_batch = calendar._work_intervals_batch(start, end, resources_per_tz=resources_per_tz, compute_leaves=compute_leaves)
             for resource in resources:
                 # Make the conjunction between work intervals and calendar validity
                 resource_work_intervals[resource.id] |= work_intervals_batch[resource.id] & resource_calendar_validity_intervals[resource.id][calendar]
@@ -351,7 +352,8 @@ class ResourceResource(models.Model):
 
         for calendar, resources in calendar_resources.items():
             domain = [('calendar_id', '=', False)] if not calendar else None
-            leave_intervals = (calendar or self.env['resource.calendar'])._leave_intervals_batch(min_start_date, max_end_date, resources, domain)
+            resources_per_tz = resources._get_resources_per_tz()
+            leave_intervals = (calendar or self.env['resource.calendar'])._leave_intervals_batch(min_start_date, max_end_date, resources_per_tz, domain)
             for resource_id, leaves in leave_intervals.items():
                 if not resource_id:
                     continue
@@ -405,3 +407,9 @@ class ResourceResource(models.Model):
                 work_hours_per_day[day] += day_working_hours
 
         return work_hours
+
+    def _get_resources_per_tz(self):
+        resources_per_tz = defaultdict(lambda: self.env['resource.resource'])
+        for resource in self:
+            resources_per_tz[ZoneInfo(resource.tz)] |= resource
+        return dict(resources_per_tz)

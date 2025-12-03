@@ -30,7 +30,7 @@ class TestTimezones(TestResourceCommon):
             self.datetime_tz(2018, 4, 10, 8, 0, 0, tzinfo=self.tz1),
             self.datetime_tz(2018, 4, 10, 12, 0, 0, tzinfo=self.tz1),
         )
-        self.assertEqual(count, 0)
+        self.assertEqual(count, 4)
 
         # Using two different timezones
         # 10-04-2018 06:00:00 - 10-04-2018 02:00:00
@@ -59,7 +59,6 @@ class TestTimezones(TestResourceCommon):
         dt = self.calendar_jean.plan_days(2, self.datetime_tz(2018, 4, 10, 8, 0, 0))
         self.assertEqual(dt, self.datetime_tz(2018, 4, 11, 14, 0, 0))
 
-        # We lose one day because of timezone
         dt = self.calendar_jean.plan_days(2, self.datetime_tz(2018, 4, 10, 8, 0, 0, tzinfo=self.tz4))
         self.assertEqual(dt, self.datetime_tz(2018, 4, 12, 4, 0, 0, tzinfo=self.tz4))
 
@@ -159,10 +158,9 @@ class TestTimezones(TestResourceCommon):
             'tz': self.tz3,
         })
         intervals = resource._get_unavailable_intervals(datetime(2022, 9, 21), datetime(2022, 9, 22))
-        self.assertEqual(next(iter(intervals.values())), [
-            (datetime(2022, 9, 21, 0, 0, tzinfo=UTC), datetime(2022, 9, 21, 6, 0, tzinfo=UTC)),
-            (datetime(2022, 9, 21, 10, 0, tzinfo=UTC), datetime(2022, 9, 21, 11, 0, tzinfo=UTC)),
-            (datetime(2022, 9, 21, 15, 0, tzinfo=UTC), datetime(2022, 9, 22, 0, 0, tzinfo=UTC)),
+        self.assertEqual(list(next(iter(intervals.values()))), [
+            (datetime(2022, 9, 21, 2, 0, tzinfo=UTC), datetime(2022, 9, 21, 3, 0, tzinfo=UTC), self.env['resource.calendar']),
+            (datetime(2022, 9, 21, 7, 0, tzinfo=UTC), datetime(2022, 9, 21, 22, 0, tzinfo=UTC), self.env['resource.calendar']),
         ])
 
     def test_flexible_resource_leave_interval(self):
@@ -188,7 +186,7 @@ class TestTimezones(TestResourceCommon):
         start_dt = datetime(2025, 3, 7, 8, 0, 0, tzinfo=UTC)
         end_dt = datetime(2025, 3, 7, 16, 00, 00, 00, tzinfo=UTC)
 
-        intervals = self.env['resource.calendar']._leave_intervals_batch(start_dt, end_dt, [flex_resource])
+        intervals = self.env['resource.calendar']._leave_intervals_batch(start_dt, end_dt, {UTC: flex_resource})
         intervals_list = list(intervals[flex_resource.id])
         self.assertEqual(len(intervals_list), 1, "There should be one leave interval")
         interval = intervals_list[0]

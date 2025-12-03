@@ -12,11 +12,6 @@ class TestHrAttendanceUndertime(HttpCase):
 
     @classmethod
     def setUpClass(cls):
-        def set_calendar_and_tz(employee, tz):
-            employee.resource_calendar_id = cls.env['resource.calendar'].create({
-                'name': f'Default Calendar ({tz})',
-                'tz': tz,
-            })
         super().setUpClass()
 
         cls.company = cls.env['res.company'].create({
@@ -79,7 +74,7 @@ class TestHrAttendanceUndertime(HttpCase):
             'resource_calendar_id': cls.company.resource_calendar_id.id,
             'ruleset_id': cls.ruleset.id,
         })
-        set_calendar_and_tz(cls.jpn_employee, 'Asia/Tokyo')
+        cls.jpn_employee.tz = 'Asia/Tokyo'
 
         cls.honolulu_employee = cls.env['hr.employee'].create({
             'name': 'Susan',
@@ -90,7 +85,7 @@ class TestHrAttendanceUndertime(HttpCase):
             'resource_calendar_id': cls.company.resource_calendar_id.id,
             'ruleset_id': cls.ruleset.id,
         })
-        set_calendar_and_tz(cls.honolulu_employee, 'Pacific/Honolulu')
+        cls.honolulu_employee.tz = 'Pacific/Honolulu'
 
         cls.europe_employee = cls.env['hr.employee'].with_company(cls.company_1).create({
             'name': 'Schmitt',
@@ -101,7 +96,7 @@ class TestHrAttendanceUndertime(HttpCase):
             'resource_calendar_id': cls.company_1.resource_calendar_id.id,
             'ruleset_id': cls.ruleset_1.id,
         })
-        set_calendar_and_tz(cls.europe_employee, 'Europe/Brussels')
+        cls.europe_employee.tz = 'Europe/Brussels'
 
         cls.no_contract_employee = cls.env['hr.employee'].create({
             'name': 'No Contract',
