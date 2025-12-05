@@ -50,6 +50,11 @@
                         <h1><field name="name"/></h1>
                     </div>
                     <group name="resource_details" col="2">
+                        <group>
+                            <group name="resource_company" colspan="2">
+                                <field name="company_id" placeholder="Visible to all"/>
+                            </group>
+                        </group>
                         <group name="resource_working_hours">
                             <label for="full_time_required_hours" invisible="not company_id" groups="base.group_no_one"/>
                             <label for="full_time_required_hours" string="Required Full Time" invisible="company_id" groups="base.group_no_one"/>
@@ -62,11 +67,6 @@
                                 <field name="work_time_rate" nolabel="1" style="width: 6ch;"/>
                                 <span class="ms-1">%</span>
                             </div>
-                        </group>
-                        <group>
-                            <group name="resource_company" colspan="2">
-                                <field name="company_id" placeholder="Visible to all"/>
-                            </group>
                         </group>
                     </group>
                     <notebook>

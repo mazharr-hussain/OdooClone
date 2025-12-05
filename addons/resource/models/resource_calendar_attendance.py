@@ -96,6 +96,7 @@ class ResourceCalendarAttendance(models.Model):
         self.ensure_one()
         return {
             'dayofweek': self.dayofweek,
+            'duration_hours': self.duration_hours,
             'hour_from': self.hour_from,
             'hour_to': self.hour_to,
             'display_type': self.display_type,

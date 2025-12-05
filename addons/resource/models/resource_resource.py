@@ -50,8 +50,8 @@ class ResourceResource(models.Model):
         default=lambda self: self.env.company.resource_calendar_id,
         domain="[('company_id', '=', company_id)]",
         help="Define the working schedule of the resource. If not set, the resource will have fully flexible working hours.")
-    hours_per_week = fields.Float(string="Hours per Week")
-    hours_per_day = fields.Float(string="Hours per Day")
+    hours_per_week = fields.Float(string="Hours per Week", compute='_compute_hours_per_week', store=True, readonly=False)
+    hours_per_day = fields.Float(string="Hours per Day", compute='_compute_hours_per_day', store=True, readonly=False)
     tz = fields.Selection(
         _tz_get, string='Timezone', required=True,
         default=lambda self: self.env.context.get('tz') or self.env.user.tz or 'UTC')
@@ -92,6 +92,17 @@ class ResourceResource(models.Model):
         if not vals:
             return True
         return super().write(vals)
+
+    @api.depends('hours_per_week')
+    def _compute_hours_per_day(self):
+        for resource in self:
+            resource.hours_per_day = resource.hours_per_week / 7
+
+    @api.depends('hours_per_day')
+    def _compute_hours_per_week(self):
+        for resource in self:
+            if not resource.hours_per_week:
+                resource.hours_per_week = resource.hours_per_day * 7
 
     @api.onchange('company_id')
     def _onchange_company_id(self):

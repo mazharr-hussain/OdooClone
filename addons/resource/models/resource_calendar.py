@@ -606,6 +606,7 @@ class ResourceCalendar(models.Model):
             return [
                 Command.create({
                     'dayofweek': attendance.dayofweek,
+                    'duration_hours': attendance.duration_hours,
                     'hour_from': attendance.hour_from,
                     'hour_to': attendance.hour_to,
                     'display_type': attendance.display_type,
@@ -613,16 +614,11 @@ class ResourceCalendar(models.Model):
                 for attendance in attendances
             ]
         return [
-            Command.create({'dayofweek': '0', 'hour_from': 8, 'hour_to': 12}),
-            Command.create({'dayofweek': '0', 'hour_from': 13, 'hour_to': 17}),
-            Command.create({'dayofweek': '1', 'hour_from': 8, 'hour_to': 12}),
-            Command.create({'dayofweek': '1', 'hour_from': 13, 'hour_to': 17}),
-            Command.create({'dayofweek': '2', 'hour_from': 8, 'hour_to': 12}),
-            Command.create({'dayofweek': '2', 'hour_from': 13, 'hour_to': 17}),
-            Command.create({'dayofweek': '3', 'hour_from': 8, 'hour_to': 12}),
-            Command.create({'dayofweek': '3', 'hour_from': 13, 'hour_to': 17}),
-            Command.create({'dayofweek': '4', 'hour_from': 8, 'hour_to': 12}),
-            Command.create({'dayofweek': '4', 'hour_from': 13, 'hour_to': 17}),
+            Command.create({'dayofweek': '0', 'duration_hours': 8, 'hour_from': 0, 'hour_to': 0}),
+            Command.create({'dayofweek': '1', 'duration_hours': 8, 'hour_from': 0, 'hour_to': 0}),
+            Command.create({'dayofweek': '2', 'duration_hours': 8, 'hour_from': 0, 'hour_to': 0}),
+            Command.create({'dayofweek': '3', 'duration_hours': 8, 'hour_from': 0, 'hour_to': 0}),
+            Command.create({'dayofweek': '4', 'duration_hours': 8, 'hour_from': 0, 'hour_to': 0}),
         ]
 
     # --------------------------------------------------
