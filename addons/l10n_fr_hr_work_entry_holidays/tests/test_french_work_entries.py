@@ -46,7 +46,17 @@ class TestFrenchWorkEntries(TransactionCase):
 
     def test_fill_gaps(self):
         company_calendar = self.env['resource.calendar'].create({
-            'name': 'Company Calendar',
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'name': 'Standard 40h/week',
         })
         employee_calendar = self.env['resource.calendar'].create({
             'name': 'Employee Calendar',

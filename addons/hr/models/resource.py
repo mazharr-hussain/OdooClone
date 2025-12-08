@@ -28,7 +28,7 @@ class ResourceResource(models.Model):
 
     @api.depends('employee_id.version_id.tz')
     def _compute_tz(self):
-        for resource in self.filtered('employee_id'):
+        for resource in self.filtered('employee_id.version_id'):
             resource.tz = resource.employee_id.version_id.tz
 
     def _inverse_tz(self):

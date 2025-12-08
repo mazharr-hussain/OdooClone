@@ -2587,18 +2587,10 @@ class TestLeaveRequests(TestHrHolidaysCommon):
     def test_flexible_schedule_full_day_off(self):
         """this tests checks that if the morning and afternoon have been selected as time off and the schedule type of
         the employee is flexible, the time considered off is a full day."""
-        calendar = self.env['resource.calendar'].sudo().create({
-            'company_id': False,
-            'name': 'Flexible 40h/week',
-            'tz': 'UTC',
-            'hours_per_day': 8.0,
-            'full_time_required_hours': 40.0,
-            'flexible_hours': True,
-            'schedule_type': 'flexible',
-        })
         self.employee_hruser.write({
-            'is_flexible': True,
-            'resource_calendar_id': calendar.id
+            'resource_calendar_id': False,
+            'hours_per_week': 40,
+            'hours_per_day': 8,
         })
         flex_leave = self.env['hr.leave'].create({
             'name': "Full Day Leave",

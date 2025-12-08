@@ -687,7 +687,7 @@ class ResourceCalendar(models.Model):
         Return datetime after having planned hours
         """
         revert = to_timezone(day_dt.tzinfo)
-        day_dt = day_dt.astimezone(ZoneInfo(self.env.company.tz))
+        day_dt = day_dt.astimezone(ZoneInfo(resource.tz if resource else self.env.company.tz))
 
         if resource is None:
             resource = self.env['resource.resource']

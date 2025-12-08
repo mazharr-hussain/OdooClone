@@ -38,7 +38,17 @@ class TestFrenchLeaves(TransactionCase):
         })
 
         cls.base_calendar = cls.env['resource.calendar'].create({
-            'name': 'default calendar',
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'name': 'Standard 40h/week',
         })
 
     def test_no_differences(self):
