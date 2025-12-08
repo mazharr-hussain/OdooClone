@@ -21,6 +21,36 @@ class TestHrHolidaysCommon(common.TransactionCase):
         cls.company = cls.env['res.company'].create({'name': 'Test company'})
         cls.external_company = cls.env['res.company'].create({'name': 'External Test company'})
 
+        cls.company.resource_calendar_id = cls.env['resource.calendar'].create({
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'company_id': cls.company.id,
+            'name': 'Standard 40h/week',
+        })
+
+        cls.external_company.resource_calendar_id = cls.env['resource.calendar'].create({
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'company_id': cls.external_company.id,
+            'name': 'Standard 40h/week',
+        })
+
         cls.env.user.company_id = cls.company
 
         # The available time off types are the ones whose:
@@ -137,6 +167,20 @@ class TestHolidayContract(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+
+        cls.env.company.resource_calendar_id = cls.env['resource.calendar'].create({
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'name': 'Standard 40h/week',
+        })
 
         cls.leave_type = cls.env['hr.leave.type'].create({
             'name': 'Legal Leaves',

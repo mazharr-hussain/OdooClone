@@ -36,6 +36,21 @@ class TestHrAttendanceOvertime(HttpCase):
             'name': 'Overtime Inc.',
         })
         cls.company_1.tz = 'Europe/Brussels'
+        cls.calendar_40h = cls.env['resource.calendar'].create({
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'name': 'Standard 40h/week',
+        })
+        cls.company.resource_calendar_id = cls.calendar_40h
+        cls.company_1.resource_calendar_id = cls.calendar_40h
         cls.user = new_test_user(cls.env, login='fru', groups='base.group_user,hr_attendance.group_hr_attendance_manager', company_id=cls.company.id).with_company(cls.company)
         cls.employee = cls.env['hr.employee'].create({
             'name': "Marie-Edouard De La Court",
@@ -999,8 +1014,14 @@ class TestHrAttendanceOvertime(HttpCase):
         """
         with freeze_time("2025-11-11 12:00:00"):
             self.env.user.tz = 'UTC'  # to avoid to shift the public holidays hours
-            company_be = self.env['res.company'].create({'name': 'Odoo BE'})
-            company_de = self.env['res.company'].create({'name': 'Odoo DE'})
+            company_be = self.env['res.company'].create({
+                'name': 'Odoo BE',
+                'resource_calendar_id': self.calendar_40h.id
+            })
+            company_de = self.env['res.company'].create({
+                'name': 'Odoo DE',
+                'resource_calendar_id': self.calendar_40h.id
+            })
 
             with Form(self.env['resource.calendar.leaves'].with_company(company_be)) as holiday_form:
                 holiday_form.name = 'Armistice Day'

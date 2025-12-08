@@ -1,8 +1,6 @@
 from datetime import date, datetime, UTC
 from zoneinfo import ZoneInfo
 
-from odoo import fields
-
 from odoo.tests import tagged
 
 from odoo.addons.test_resource.tests.common import TestResourceCommon

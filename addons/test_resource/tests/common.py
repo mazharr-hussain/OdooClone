@@ -71,6 +71,16 @@ class TestResourceCommon(TransactionCase):
             sum((((8, 12, i), (12, 16, i)) for i in range(5)), ()),
         )
 
+        cls.env.company.resource_calendar_id = cls._define_calendar(
+            "Standard 40h", [
+                (8, 12, 0), (13, 17, 0),
+                (8, 12, 1), (13, 17, 1),
+                (8, 12, 2), (13, 17, 2),
+                (8, 12, 3), (13, 17, 3),
+                (8, 12, 4), (13, 17, 4),
+            ]
+        )
+
         # Employee is linked to a resource.resource via resource.mixin
         cls.jean = cls.env["resource.test"].create(
             {

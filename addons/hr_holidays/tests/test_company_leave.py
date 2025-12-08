@@ -18,6 +18,20 @@ class TestCompanyLeave(TransactionCase):
         super(TestCompanyLeave, cls).setUpClass()
         cls.company = cls.env['res.company'].create({'name': 'A company'})
         cls.company.tz = "Europe/Brussels"
+        cls.company.resource_calendar_id = cls.env['resource.calendar'].create({
+            'attendance_ids': [
+                (0, 0,
+                    {
+                        'dayofweek': weekday,
+                        'hour_from': hour,
+                        'hour_to': hour + 4,
+                    })
+                for weekday in ['0', '1', '2', '3', '4']
+                for hour in [8, 13]
+            ],
+            'name': 'Standard 40h/week',
+        })
+
 
 
         cls.bank_holiday = cls.env['hr.leave.type'].create({
