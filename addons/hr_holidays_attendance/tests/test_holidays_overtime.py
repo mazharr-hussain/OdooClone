@@ -277,11 +277,18 @@ class TestHolidaysOvertime(TransactionCase):
             'attendance_overtime_validation': 'no_validation',
         })
         for emp in [self.employee, self.manager]:
-            self.env['hr.attendance'].create({
-                'employee_id': emp.id,
-                'check_in': datetime(2022, 5, 5, 8),
-                'check_out': datetime(2022, 5, 5, 17),
-            })
+            self.env['hr.attendance'].create([
+                {
+                    'employee_id': emp.id,
+                    'check_in': datetime(2022, 5, 5, 8),
+                    'check_out': datetime(2022, 5, 5, 12),
+                },
+                {
+                    'employee_id': emp.id,
+                    'check_in': datetime(2022, 5, 5, 13),
+                    'check_out': datetime(2022, 5, 5, 17),
+                }
+            ])
 
         self.assertEqual(self.employee.total_overtime, 0, 'Should have 0 hours of overtime')
         self.assertEqual(self.manager.total_overtime, 9, "Should have 9 hours of overtime")
@@ -337,14 +344,21 @@ class TestHolidaysOvertime(TransactionCase):
         })
         leave._action_validate()
 
-        att = self.env['hr.attendance'].create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2021, 1, 5, 8),
-            'check_out': datetime(2021, 1, 5, 16),
-        })
+        atts = self.env['hr.attendance'].create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 5, 8),
+                'check_out': datetime(2021, 1, 5, 12),
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 5, 13),
+                'check_out': datetime(2021, 1, 5, 16),
+            }
+        ])
 
-        self.assertEqual(att.overtime_hours, 0)
-        self.assertEqual(att.worked_hours, 7)
+        self.assertEqual(sum(atts.mapped('overtime_hours')), 0)
+        self.assertEqual(sum(atts.mapped('worked_hours')), 7)
 
         self.assertEqual(self.employee.total_overtime, 0, 'Should have 0 hours of overtime')
 
@@ -387,13 +401,19 @@ class TestHolidaysOvertime(TransactionCase):
         # These attendances will create some extra hours that is deductible as
         # time off
         self.new_attendance(
-            check_in=datetime(2021, 1, 1, 8), check_out=datetime(2021, 1, 1, 20)
+            check_in=datetime(2021, 1, 1, 8), check_out=datetime(2021, 1, 1, 12)
+        )
+        self.new_attendance(
+            check_in=datetime(2021, 1, 1, 13), check_out=datetime(2021, 1, 1, 20)
         )
         self.new_attendance(
             check_in=datetime(2021, 1, 2, 4), check_out=datetime(2021, 1, 2, 20)
         )
         self.new_attendance(
-            check_in=datetime(2021, 2, 2, 4), check_out=datetime(2021, 2, 2, 18)
+            check_in=datetime(2021, 2, 2, 4), check_out=datetime(2021, 2, 2, 12)
+        )
+        self.new_attendance(
+            check_in=datetime(2021, 2, 2, 13), check_out=datetime(2021, 2, 2, 18)
         )
 
         # The extra hours from the next attendances will not be deductible as
@@ -421,7 +441,10 @@ class TestHolidaysOvertime(TransactionCase):
         # Creates extra hours, but won't be usable as time off
         # Affects not_compensable_overtime's value.
         self.new_attendance(
-            check_in=datetime(2021, 3, 3, 5), check_out=datetime(2021, 3, 3, 20)
+            check_in=datetime(2021, 3, 3, 5), check_out=datetime(2021, 3, 3, 12)
+        )
+        self.new_attendance(
+            check_in=datetime(2021, 3, 3, 13), check_out=datetime(2021, 3, 3, 20)
         )
 
         # Use some of the overtime as a day off (8 hours)

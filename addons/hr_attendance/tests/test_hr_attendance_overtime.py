@@ -138,25 +138,36 @@ class TestHrAttendanceOvertime(HttpCase):
             "attendance_overtime_validation": "by_manager"
         })
 
-        attendance = self.env['hr.attendance'].create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2021, 1, 4, 8, 0),
-            'check_out': datetime(2021, 1, 4, 20, 0)
-        })
+        morning_att, afternoon_att = self.env['hr.attendance'].create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 8, 0),
+                'check_out': datetime(2021, 1, 4, 12, 0)
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 13, 0),
+                'check_out': datetime(2021, 1, 4, 20, 0)
+            },
+        ])
 
-        self.assertEqual(attendance.overtime_status, 'to_approve')
-        # self.assertAlmostEqual(attendance.validated_overtime_hours, 3, 2) -- TODO naja: seems wrong: why did we want that?
-        self.assertAlmostEqual(attendance.validated_overtime_hours, 0, 2)
-        self.assertEqual(attendance.employee_id.total_overtime, 0)
+        self.assertEqual(morning_att.overtime_status, 'to_approve')
+        self.assertEqual(afternoon_att.overtime_status, 'to_approve')
+        self.assertAlmostEqual(morning_att.validated_overtime_hours, 0, 2)
+        self.assertAlmostEqual(afternoon_att.validated_overtime_hours, 0, 2)
+        self.assertEqual(morning_att.employee_id.total_overtime, 0)
 
-        attendance.action_approve_overtime()
+        (morning_att | afternoon_att).action_approve_overtime()
 
-        self.assertEqual(attendance.overtime_status, 'approved')
-        self.assertAlmostEqual(attendance.validated_overtime_hours, 3, 2)
-        self.assertAlmostEqual(attendance.employee_id.total_overtime, 3, 2)
+        self.assertEqual(morning_att.overtime_status, 'approved')
+        self.assertEqual(afternoon_att.overtime_status, 'approved')
+        self.assertAlmostEqual(morning_att.validated_overtime_hours, 0, 2)
+        self.assertAlmostEqual(afternoon_att.validated_overtime_hours, 3, 2)
+        self.assertAlmostEqual(morning_att.employee_id.total_overtime, 3, 2)
 
-        attendance.action_refuse_overtime()
-        self.assertEqual(attendance.employee_id.total_overtime, 0, 0)
+        (morning_att | afternoon_att).action_refuse_overtime()
+        self.assertEqual(morning_att.employee_id.total_overtime, 0, 0)
+        self.assertEqual(afternoon_att.employee_id.total_overtime, 0, 0)
 
     def test_simple_overtime(self):
         checkin_am = self.env['hr.attendance'].create({
@@ -217,13 +228,19 @@ class TestHrAttendanceOvertime(HttpCase):
             'check_out': datetime(2021, 1, 2, 19, 0)
         })
         self.assertEqual(self.employee.total_overtime, 11)
-        # self.assertEqual(self.employee.total_overtime, 3)
 
-        self.env['hr.attendance'].create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2021, 1, 4, 7, 0),
-            'check_out': datetime(2021, 1, 4, 17, 0)
-        })
+        self.env['hr.attendance'].create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 7, 0),
+                'check_out': datetime(2021, 1, 4, 11, 0),
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 12, 0),
+                'check_out': datetime(2021, 1, 4, 17, 0),
+            },
+        ])
         self.assertEqual(self.employee.total_overtime, 12)
 
         attendance.unlink()
@@ -231,21 +248,35 @@ class TestHrAttendanceOvertime(HttpCase):
 
     def test_overtime_change_employee(self):
         Attendance = self.env['hr.attendance']
-        attendance = Attendance.create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2021, 1, 4, 7, 0),
-            'check_out': datetime(2021, 1, 4, 18, 0)
-        })
+        attendance = Attendance.create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 7, 0),
+                'check_out': datetime(2021, 1, 4, 11, 0)
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 12, 0),
+                'check_out': datetime(2021, 1, 4, 18, 0)
+            }
+        ])
 
         self.assertEqual(self.employee.total_overtime, 2)
         self.assertEqual(self.other_employee.total_overtime, 0)
 
         self.other_employee.ruleset_id = self.ruleset
-        Attendance.create({
-            'employee_id': self.other_employee.id,
-            'check_in': datetime(2021, 1, 4, 7, 0),
-            'check_out': datetime(2021, 1, 4, 18, 0)
-        })
+        Attendance.create([
+            {
+                'employee_id': self.other_employee.id,
+                'check_in': datetime(2021, 1, 4, 7, 0),
+                'check_out': datetime(2021, 1, 4, 11, 0)
+            },
+            {
+                'employee_id': self.other_employee.id,
+                'check_in': datetime(2021, 1, 4, 12, 0),
+                'check_out': datetime(2021, 1, 4, 18, 0)
+            }
+        ])
         attendance.unlink()
         self.assertEqual(self.other_employee.total_overtime, 2)
         self.assertEqual(self.employee.total_overtime, 0)
@@ -253,26 +284,47 @@ class TestHrAttendanceOvertime(HttpCase):
     def test_overtime_far_timezones(self):
         (self.jpn_employee | self.honolulu_employee).ruleset_id = self.ruleset
         # attendance from 10 to 21(japan time)
-        self.env['hr.attendance'].create({
-            'employee_id': self.jpn_employee.id,
-            'check_in': datetime(2021, 1, 4, 1, 0),
-            'check_out': datetime(2021, 1, 4, 12, 0),
-        })
+        self.env['hr.attendance'].create([
+            {
+                'employee_id': self.jpn_employee.id,
+                'check_in': datetime(2021, 1, 4, 1, 0),
+                'check_out': datetime(2021, 1, 4, 6, 0),
+            },
+            {
+                'employee_id': self.jpn_employee.id,
+                'check_in': datetime(2021, 1, 4, 7, 0),
+                'check_out': datetime(2021, 1, 4, 12, 0),
+            }
+        ])
 
         # attendance from 7 to 18 (honolulu time)
-        self.env['hr.attendance'].create({
-            'employee_id': self.honolulu_employee.id,
-            'check_in': datetime(2021, 1, 4, 17, 0),
-            'check_out': datetime(2021, 1, 5, 4, 0),
-        })
+        self.env['hr.attendance'].create([
+            {
+                'employee_id': self.honolulu_employee.id,
+                'check_in': datetime(2021, 1, 4, 17, 0),
+                'check_out': datetime(2021, 1, 4, 23, 0),
+            },
+            {
+                'employee_id': self.honolulu_employee.id,
+                'check_in': datetime(2021, 1, 5, 0, 0),
+                'check_out': datetime(2021, 1, 5, 4, 0),
+            }
+        ])
         self.assertAlmostEqual(self.jpn_employee.total_overtime, 2, 2)
         self.assertAlmostEqual(self.honolulu_employee.total_overtime, 2, 2)
 
     def test_overtime_unclosed(self):
-        attendance = self.env['hr.attendance'].create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2021, 1, 4, 8, 0),
-        })
+        _, attendance = self.env['hr.attendance'].create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 8, 0),
+                'check_out': datetime(2021, 1, 4, 12, 0),
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2021, 1, 4, 13, 0),
+            }
+        ])
         overtime = self.env['hr.attendance.overtime.line'].search([('employee_id', '=', self.employee.id)])
         self.assertFalse(overtime, 'Overtime entry should not exist at this point.')
         # Employees goes to eat
@@ -313,25 +365,32 @@ class TestHrAttendanceOvertime(HttpCase):
             'check_in': datetime(2021, 1, 4, 8, 0),
             'check_out': datetime(2021, 1, 4, 17, 0),
         })
-        self.assertEqual(self.employee.total_overtime, 0, 'There should be no overtime since the employee worked through the lunch period.')
+        self.assertEqual(self.employee.total_overtime, 1, 'There should be overtime since the employee did not check out during the lunch period.')
 
         # check that no overtime is created when employee starts and finishes 1 hour earlier but works through lunch period
         attendance.check_in = datetime(2021, 1, 4, 7, 0)
         attendance.check_out = datetime(2021, 1, 4, 16, 0)
-        self.assertEqual(self.employee.total_overtime, 0, 'There should be no overtime since the employee worked through the lunch period.')
+        self.assertEqual(self.employee.total_overtime, 1, 'There should be overtime since the employee worked through the lunch period.')
 
         # same but for 1 hour later
         attendance.check_in = datetime(2021, 1, 4, 9, 0)
         attendance.check_out = datetime(2021, 1, 4, 18, 0)
-        self.assertEqual(self.employee.total_overtime, 0, 'There should be no overtime since the employee worked through the lunch period.')
+        self.assertEqual(self.employee.total_overtime, 1, 'There should be overtime since the employee worked through the lunch period.')
 
     def test_overtime_hours_inside_attendance(self):
         # 1 Attendance case
-        attendance = self.env['hr.attendance'].create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2023, 1, 2, 8, 0),
-            'check_out': datetime(2023, 1, 2, 21, 0)
-        })
+        _, attendance = self.env['hr.attendance'].create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2023, 1, 2, 8, 0),
+                'check_out': datetime(2023, 1, 2, 12, 0)
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2023, 1, 2, 13, 0),
+                'check_out': datetime(2023, 1, 2, 21, 0)
+            }
+        ])
 
         # 8:00 -> 21:00 should contain 4 hours of overtime
         self.assertAlmostEqual(attendance.overtime_hours, 4, 2)
@@ -343,11 +402,18 @@ class TestHrAttendanceOvertime(HttpCase):
 
         # Multi attendance case
 
-        m_attendance_1 = self.env['hr.attendance'].create({
-            'employee_id': self.employee.id,
-            'check_in': datetime(2023, 1, 3, 8, 0),
-            'check_out': datetime(2023, 1, 3, 19, 0)
-        })
+        _, m_attendance_1 = self.env['hr.attendance'].create([
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2023, 1, 3, 8, 0),
+                'check_out': datetime(2023, 1, 3, 12, 0)
+            },
+            {
+                'employee_id': self.employee.id,
+                'check_in': datetime(2023, 1, 3, 13, 0),
+                'check_out': datetime(2023, 1, 3, 19, 0)
+            }
+        ])
         # 8:00 -> 19:00 should contain 2 hours of overtime
         self.assertAlmostEqual(m_attendance_1.overtime_hours, 2, 2)
 
@@ -392,11 +458,18 @@ class TestHrAttendanceOvertime(HttpCase):
 
         self.europe_employee.ruleset_id = self.ruleset
         # Create an attendance record for early check-in
-        early_attendance = self.env['hr.attendance'].create({
-            'employee_id': self.europe_employee.id,
-            'check_in': datetime(2024, 5, 27, 23, 30),
-            'check_out': datetime(2024, 5, 28, 13, 30)
-        })
+        _, early_attendance = self.env['hr.attendance'].create([
+            {
+                'employee_id': self.europe_employee.id,
+                'check_in': datetime(2024, 5, 27, 23, 30),
+                'check_out': datetime(2024, 5, 28, 3, 30)
+            },
+            {
+                'employee_id': self.europe_employee.id,
+                'check_in': datetime(2024, 5, 28, 4, 30),
+                'check_out': datetime(2024, 5, 28, 13, 30)
+            }
+        ])
 
         # 5:00 -> 19:00[in emp tz] should contain 5 hours of overtime
         self.assertAlmostEqual(early_attendance.overtime_hours, 5)
@@ -416,7 +489,7 @@ class TestHrAttendanceOvertime(HttpCase):
         # as his ruleset is per day; this employee works from 23h to 0h the 19th
         # and from 0h to 12h the 30th -> so he did 4h of overtime for this day
 
-        self.assertAlmostEqual(early_attendance2.overtime_hours, 4)
+        self.assertAlmostEqual(early_attendance2.overtime_hours, 5)
         overtime_record2 = self.env['hr.attendance.overtime.line'].search([('employee_id', '=', self.europe_employee.id),
                                                               ('date', '=', datetime(2024, 5, 30))])
         self.assertAlmostEqual(overtime_record2.duration, 4)
@@ -474,7 +547,7 @@ class TestHrAttendanceOvertime(HttpCase):
 
         self.env['hr.attendance']._cron_auto_check_out()
 
-        self.assertEqual(attendance_utc_pending.check_out, datetime(2024, 2, 1, 19, 0))
+        self.assertEqual(attendance_utc_pending.check_out, datetime(2024, 2, 1, 18, 0))
         self.assertEqual(attendance_utc_pending_within_allotted_hours.check_out, False)
         self.assertEqual(attendance_utc_done.check_out, datetime(2024, 2, 1, 17, 0))
         self.assertEqual(attendance_jpn_pending.check_out, datetime(2024, 2, 1, 21, 0))
@@ -497,7 +570,7 @@ class TestHrAttendanceOvertime(HttpCase):
 
         self.assertEqual(attendance_utc_pending.check_out, False)
         self.env['hr.attendance']._cron_auto_check_out()
-        self.assertEqual(attendance_utc_pending.check_out, datetime(2024, 1, 30, 18, 0))
+        self.assertEqual(attendance_utc_pending.check_out, datetime(2024, 1, 30, 17, 0))
 
     @freeze_time("2024-02-05 23:00:00")
     def test_auto_checkout_past_day(self):
@@ -816,8 +889,8 @@ class TestHrAttendanceOvertime(HttpCase):
             attendance_form.check_out = datetime(2023, 1, 2, 18, 0)
         attendance = attendance_form.save()
 
-        self.assertAlmostEqual(attendance.overtime_hours, 1, 2)
-        self.assertAlmostEqual(attendance.validated_overtime_hours, 1, 2)
+        self.assertAlmostEqual(attendance.overtime_hours, 2, 2)
+        self.assertAlmostEqual(attendance.validated_overtime_hours, 2, 2)
 
         attendance.linked_overtime_ids.manual_duration = previous = 0.5
         self.assertNotEqual(attendance.validated_overtime_hours, attendance.overtime_hours)
@@ -879,6 +952,11 @@ class TestHrAttendanceOvertime(HttpCase):
                 'date': date(2025, 8, 20),
                 'duration': 1,
             },
+            {  # 12:00 -> 13:00 (no checkout during lunch time)
+                'date': date(2025, 8, 20),
+                'time_start': datetime(2025, 8, 20, 10, 0),
+                'time_stop': datetime(2025, 8, 20, 11, 0),
+            },
             {  # 14:00 -> 15:00
                 'date': date(2025, 8, 20),
                 'duration': 1,
@@ -929,23 +1007,23 @@ class TestHrAttendanceOvertime(HttpCase):
         # * friday: 4h weekly, 1 overlaps with the hours
         # * total = 1 + 4 = 5
         self.env['hr.attendance'].create([
-            # monday 8-19 (10h bc 1 hours lunch)
+            # monday 8-18: 10h
             {
                 'employee_id': self.employee.id,
                 'check_in': datetime(2025, 8, 18, 6, 0),
-                'check_out': datetime(2025, 8, 18, 17, 0),
+                'check_out': datetime(2025, 8, 18, 16, 0),
             },
             # friday 8-19: 10h
             {
                 'employee_id': self.employee.id,
                 'check_in': datetime(2025, 8, 22, 6, 0),
-                'check_out': datetime(2025, 8, 22, 17, 0),
+                'check_out': datetime(2025, 8, 22, 16, 0),
             },
             # tue-thu 8-17: 8h each
             *[{
                 'employee_id': self.employee.id,
                 'check_in': datetime(2025, 8, day, 6, 0),
-                'check_out': datetime(2025, 8, day, 15, 0),
+                'check_out': datetime(2025, 8, day, 14, 0),
             } for day in range(19, 22)]
         ])
 
@@ -955,11 +1033,11 @@ class TestHrAttendanceOvertime(HttpCase):
 
         self.assertAlmostEqual(sum(ot.duration for ot in overtimes), 5.0, 2)
         self._check_overtimes(overtimes, [
-            {  # monday 18:00->19:00 (weekly + monday daily)
+            {  # monday 17:00->18:00 (weekly + monday daily)
                 'date': date(2025, 8, 18),
                 'duration': 1,
             },
-            {  # friday 15:00->18:00 (weekly)
+            {  # friday 14:00->17:00 (weekly)
                 'date': date(2025, 8, 22),
                 'duration': 3,
             },
@@ -1058,19 +1136,33 @@ class TestHrAttendanceOvertime(HttpCase):
                 'ruleset_id': ruleset_de.id,
             })
 
-            attendance_company_be = self.env['hr.attendance'].create({
-                'employee_id': employee_be.id,
-                'check_in': datetime(2025, 11, 11, 8, 0),
-                'check_out': datetime(2025, 11, 11, 17, 0),
-            })
-            attendance_company_de = self.env['hr.attendance'].create({
-                'employee_id': employee_de.id,
-                'check_in': datetime(2025, 11, 11, 8, 0),
-                'check_out': datetime(2025, 11, 11, 17, 0),
-            })
+            attendances_company_be = self.env['hr.attendance'].create([
+                {
+                    'employee_id': employee_be.id,
+                    'check_in': datetime(2025, 11, 11, 8, 0),
+                    'check_out': datetime(2025, 11, 11, 12, 0),
+                },
+                {
+                    'employee_id': employee_be.id,
+                    'check_in': datetime(2025, 11, 11, 13, 0),
+                    'check_out': datetime(2025, 11, 11, 17, 0),
+                }
+            ])
+            attendances_company_de = self.env['hr.attendance'].create([
+                {
+                    'employee_id': employee_de.id,
+                    'check_in': datetime(2025, 11, 11, 8, 0),
+                    'check_out': datetime(2025, 11, 11, 12, 0),
+                },
+                {
+                    'employee_id': employee_de.id,
+                    'check_in': datetime(2025, 11, 11, 13, 0),
+                    'check_out': datetime(2025, 11, 11, 17, 0),
+                }
+            ])
 
-            self.assertAlmostEqual(attendance_company_be.overtime_hours, 9, 2, "Employee from Company 1 should have overtime for working on a public holiday.")
-            self.assertAlmostEqual(attendance_company_de.overtime_hours, 0, 2, "Employee from Company 2 should not have overtime for working on a non-holiday day.")
+            self.assertAlmostEqual(sum(attendances_company_be.mapped('overtime_hours')), 9, 2, "Employee from Company 1 should have overtime for working on a public holiday.")
+            self.assertAlmostEqual(sum(attendances_company_de.mapped('overtime_hours')), 0, 2, "Employee from Company 2 should not have overtime for working on a non-holiday day.")
 
     def test_officer_access_on_overtime_records(self):
         user1 = new_test_user(self.env, login='user1', groups='hr_attendance.group_hr_attendance_officer', company_id=self.company.id).with_company(self.company)

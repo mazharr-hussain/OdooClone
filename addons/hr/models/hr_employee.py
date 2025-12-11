@@ -1885,37 +1885,12 @@ class HrEmployee(models.Model):
             ))
         return unusual_days
 
-    def _employee_attendance_intervals(self, start, stop, lunch=False):
-        self.ensure_one()
-        if not lunch:
-            return self._get_expected_attendances(start, stop)
-        else:
-            valid_versions = self.sudo()._get_versions_with_contract_overlap_with_period(start.date(), stop.date())
-            if not valid_versions:
-                calendar = self.resource_calendar_id or self.company_id.resource_calendar_id
-                resources_per_tz = self._get_resources_per_tz()
-                return calendar._attendance_intervals_batch(start, stop, resources_per_tz, lunch=True)[self.resource_id.id]
-            employee_tz = ZoneInfo(self.tz) if self.tz else None
-            duration_data = Intervals()
-            for version in valid_versions:
-                version_start = datetime.combine(version.date_start, time.min, employee_tz)
-                version_end = datetime.combine(version.date_end or date.max, time.max, employee_tz)
-                calendar = version.resource_calendar_id or version.company_id.resource_calendar_id
-                resources_per_tz = version._get_resources_per_tz()
-                lunch_intervals = calendar._attendance_intervals_batch(
-                    max(start, version_start),
-                    min(stop, version_end),
-                    resources_per_tz=resources_per_tz,
-                    lunch=True)[self.resource_id.id]
-                duration_data = duration_data | lunch_intervals
-            return duration_data
-
-    def formatted_employee_attendance_intervals(self, start, stop, lunch=False):
+    def formatted_employee_attendance_intervals(self, start, stop):
         self.ensure_one()
         employee_tz = ZoneInfo(self.tz) if self.tz else UTC
         date_start = datetime.combine(fields.Datetime.to_datetime(start), time.min, employee_tz)
         date_stop = datetime.combine(fields.Datetime.to_datetime(stop), time.max, employee_tz)
-        employee_attendance_intervals = self._employee_attendance_intervals(date_start, date_stop, lunch)
+        employee_attendance_intervals = self._get_expected_attendances(date_start, date_stop)
         return [{'start': i[0], 'stop': i[1], 'attendance': i[2].read()} for i in employee_attendance_intervals]
 
     def _get_expected_attendances(self, date_from, date_to):

@@ -220,18 +220,15 @@ class HrAttendanceOvertimeRule(models.Model):
             tz = ZoneInfo(last_version._get_tz())
             if self.timing_type == 'schedule':
                 work_schedule = self.resource_calendar_id
-                work_intervals = Intervals()
-                for lunch in [False, True]:
-                    work_intervals |= Intervals(
-                        (_naive_utc(start), _naive_utc(end), records)
-                        for (start, end, records)
-                        in work_schedule._attendance_intervals_batch(
-                            start_dt.replace(tzinfo=UTC),
-                            end_dt.replace(tzinfo=UTC),
-                            resources_per_tz,
-                            lunch=lunch,
-                        )[resource.id]
-                    )
+                work_intervals = Intervals(
+                    (_naive_utc(start), _naive_utc(end), records)
+                    for (start, end, records)
+                    in work_schedule._attendance_intervals_batch(
+                        start_dt.replace(tzinfo=UTC),
+                        end_dt.replace(tzinfo=UTC),
+                        resources_per_tz,
+                    )[resource.id]
+                )
                 overtime_intervals = Intervals(attendance_intervals, keep_distinct=True) - work_intervals
             elif self.timing_type == 'leave':
                 # TODO: completely untested
@@ -273,7 +270,7 @@ class HrAttendanceOvertimeRule(models.Model):
             date_end = date_start + relativedelta(days=6)  # Set to Sunday
         date_start = datetime.combine(date_start, datetime.min.time())
         date_end = datetime.combine(date_end, datetime.max.time())
-        expected_work_time = version.employee_id._employee_attendance_intervals(
+        expected_work_time = version.employee_id._get_expected_attendances(
             date_start.replace(tzinfo=UTC),
             date_end.replace(tzinfo=UTC)
         )

@@ -181,7 +181,7 @@ class ResourceCalendar(models.Model):
     # Computation API
     # --------------------------------------------------
 
-    def _attendance_intervals_batch(self, start_dt, end_dt, resources_per_tz=None, domain=None, lunch=False):
+    def _attendance_intervals_batch(self, start_dt, end_dt, resources_per_tz=None, domain=None):
         assert start_dt.tzinfo and end_dt.tzinfo
         if self:
             self.ensure_one()
@@ -225,17 +225,12 @@ class ResourceCalendar(models.Model):
         base_result = []
         for day in days:
             attendances = attendances_per_day[day.weekday()]
-            for i in range(len(attendances)):
-                attendance = attendances[i]
+            for attendance in attendances:
                 if attendance.duration_based:
                     day_from = datetime.combine(day, float_to_time(12 - attendance.duration_hours / 2))
                     day_to = datetime.combine(day, float_to_time(12 + attendance.duration_hours / 2))
                     base_result.append((day_from, day_to, attendance))
-                elif lunch and i != (len(attendances) - 1):
-                    day_from = datetime.combine(day, float_to_time(attendance.hour_to))
-                    day_to = datetime.combine(day, float_to_time(attendances[i + 1].hour_from))
-                    base_result.append((day_from, day_to, self.env['resource.calendar.attendance']))
-                elif not lunch:
+                else:
                     day_from = datetime.combine(day, float_to_time(attendance.hour_from))
                     day_to = datetime.combine(day, float_to_time(attendance.hour_to))
                     base_result.append((day_from, day_to, attendance))
