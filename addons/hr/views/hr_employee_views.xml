@@ -391,7 +391,12 @@
                                         </div>
                                         <label for="hours_per_day" string="Average Hours" invisible="resource_calendar_id"/>
                                         <div class="o_row" name="flexible_hours_per_day" invisible="resource_calendar_id">
-                                            <field name="hours_per_day" class="o_hr_narrow_field" widget="float_time"/> / day
+                                            <div invisible="not hours_per_day">
+                                                <field name="hours_per_day" class="o_hr_narrow_field" widget="float_time"/> / day
+                                            </div>
+                                            <div invisible="hours_per_day">
+                                                <field name="hours_per_day" class="o_hr_narrow_field" widget="optional_float_field" placeholder="Variable Hours"/>
+                                            </div>
                                         </div>
                                     </group>
                                 </group>

@@ -201,6 +201,8 @@ class ResourceCalendar(models.Model):
         ])
 
         attendances = self.env['resource.calendar.attendance'].search(domain)
+        duration_based_attendances = attendances.filtered('duration_based')
+        all_duration_based_attendances = attendances.calendar_id.attendance_ids.filtered('duration_based')
         # Resource specific attendances
         # Calendar attendances per day of the week
         attendances_per_day = [self.env['resource.calendar.attendance']] * 7
@@ -225,6 +227,24 @@ class ResourceCalendar(models.Model):
         base_result = []
         for day in days:
             attendances = attendances_per_day[day.weekday()]
+
+            # If all attendance lines are duration based, compute correct intervals
+            if all(att.duration_based for att in attendances):
+                day_all_duration_based_attendances = all_duration_based_attendances.filtered(lambda att: int(att.dayofweek) == day.weekday())
+                day_duration_based_attendances = duration_based_attendances.filtered(lambda att: int(att.dayofweek) == day.weekday())
+                total_hours = sum(day_all_duration_based_attendances.mapped('duration_hours'))
+                hours_per_attendance = {}
+                current_hour_from = 12 - total_hours / 2
+                for att in day_all_duration_based_attendances:
+                    hours_per_attendance[att] = (current_hour_from, current_hour_from + att.duration_hours)
+                    current_hour_from += att.duration_hours
+                for att in day_duration_based_attendances:
+                    hour_from, hour_to = hours_per_attendance[att]
+                    day_from = datetime.combine(day, float_to_time(hour_from))
+                    day_to = datetime.combine(day, float_to_time(hour_to))
+                    base_result.append((day_from, day_to, attendance))
+                continue
+
             for attendance in attendances:
                 if attendance.duration_based:
                     day_from = datetime.combine(day, float_to_time(12 - attendance.duration_hours / 2))
