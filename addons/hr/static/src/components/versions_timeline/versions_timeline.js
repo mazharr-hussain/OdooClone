@@ -50,6 +50,7 @@ export class VersionsTimeline extends StatusBarField {
         });
     }
 
+<<<<<<< 9501f8f97c8ff923eae52ece9b9390706fea63fe
     displayContractLines() {
         return ["contract_type_id", "contract_date_start", "contract_date_end"].every(
             (fieldName) => fieldName in this.props.record.fields
@@ -61,9 +62,27 @@ export class VersionsTimeline extends StatusBarField {
             this.props.record.evalContext.id,
             { date_version: date },
         ]);
+||||||| 1533cb7e802be0e94e5a1885604d56e2d7b5633e
+    async createVersion(date) {
+        const version_id = await this.orm.call('hr.employee', 'create_version',
+            [this.props.record.evalContext.id, {'date_version': date}]);
+=======
+    async createVersion(date) {
+        await this.props.record.save();
+        const version_id = await this.orm.call('hr.employee', 'create_version',
+            [this.props.record.evalContext.id, {'date_version': date}]);
+>>>>>>> 16603029389a912a8f1b1614354c04d5bb26fcee
 
+<<<<<<< 9501f8f97c8ff923eae52ece9b9390706fea63fe
         const { record } = this.props;
         await record.save();
+||||||| 1533cb7e802be0e94e5a1885604d56e2d7b5633e
+        // TODO: why chat button and org chart button disappear
+        const { record } = this.props;
+        await record.save();
+=======
+        // TODO: why chat button and org chart button disappear
+>>>>>>> 16603029389a912a8f1b1614354c04d5bb26fcee
         await this.props.record.model.load({
             context: {
                 ...this.props.record.model.env.searchModel.context,
