@@ -42,11 +42,13 @@ export class ProductInfoBanner extends Component {
             }
 
             if (result) {
+                // Check how to add quantity and uom here without stock
                 const productInfo = result.productInfo;
-                this.state.other_warehouses = productInfo.warehouses.slice(1);
-                this.state.available_quantity = productInfo.warehouses[0]?.available_quantity;
-                this.state.free_qty = productInfo.warehouses[0]?.free_qty;
-                this.state.uom = productInfo.warehouses[0]?.uom;
+                console.log(productInfo, product, productTemplate)
+                // this.state.other_warehouses = productInfo.warehouses.slice(1);
+                // this.state.available_quantity = productInfo.warehouses[0]?.available_quantity;
+                // this.state.free_qty = productInfo.warehouses[0]?.free_qty;
+                // this.state.uom = productInfo.warehouses[0]?.uom;
             }
         }, 500);
 
