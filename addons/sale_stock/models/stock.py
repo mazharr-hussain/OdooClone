@@ -309,6 +309,24 @@ class StockPicking(models.Model):
 
         return super(StockPicking, self)._log_less_quantities_than_expected(moves)
 
+    def _prepare_return_move_default_values(self, move_id):
+        vals = super()._prepare_return_move_default_values(move_id)
+        if move_id.sale_line_id:
+            vals['sale_line_id'] = move_id.sale_line_id.id
+        return vals
+
+    def _prepare_return_picking_default_values(self):
+        vals = super()._prepare_return_picking_default_values()
+        if self.sale_id:
+            vals['sale_id'] = self.sale_id.id
+        return vals
+
+    def _get_proc_values(self, move_id):
+        sol = move_id.sale_line_id
+        if sol:
+            return sol._prepare_procurement_values()
+        return super()._get_proc_values(move_id)
+
 
 class StockLot(models.Model):
     _inherit = 'stock.lot'
