@@ -1,4 +1,4 @@
-import { EventBus, toRaw } from "@odoo/owl";
+import { EventBus, toRaw, markup } from "@odoo/owl";
 import { makeContext } from "@web/core/context";
 import { Domain } from "@web/core/domain";
 import { getDefaultDomain } from "@web/core/domain_selector/utils";
@@ -8,9 +8,14 @@ import { rpcBus } from "@web/core/network/rpc";
 import { evaluateExpr } from "@web/core/py_js/py";
 import { domainFromTree } from "@web/core/tree_editor/domain_from_tree";
 import { user } from "@web/core/user";
+import { useService } from "@web/core/utils/hooks";
 import { groupBy, sortBy } from "@web/core/utils/arrays";
 import { deepCopy } from "@web/core/utils/objects";
+import { encodeUrlSearchParams, decodeUrlSearchParams } from "@web/core/utils/urls";
+import { router } from "@web/core/browser/router";
 import { SearchArchParser } from "./search_arch_parser";
+import { useCommand } from "@web/core/commands/command_hook";
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 import {
     constructDateDomain,
     DEFAULT_INTERVAL,
@@ -188,6 +193,12 @@ export class SearchModel extends EventBus {
         this.intervalOptions = getIntervalOptions();
         this.categoriesLoadId = 0;
         this.filtersLoadId = 0;
+
+        this.dialogService = useService("dialog");
+        this.notificationService = useService("notification");
+        useCommand(_t("Share View with Filters"), () => this.copyViewUrlToClipboard(), {
+            hotkey: "alt+shift+h",
+        });
     }
 
     /**
@@ -320,12 +331,6 @@ export class SearchModel extends EventBus {
             this._createGroupOfDynamicFilters(dynamicFilters);
         }
 
-        const defaultFavoriteId = this._createGroupOfFavorites(this.irFilters || []);
-        const activateFavorite = "activateFavorite" in config ? config.activateFavorite : true;
-
-        // activate default search items (populate this.query)
-        this._activateDefaultSearchItems(activateFavorite ? defaultFavoriteId : null);
-
         // prepare search panel sections
 
         /** @type Map<number,Section> */
@@ -349,6 +354,18 @@ export class SearchModel extends EventBus {
             if (Object.keys(searchPanelDefaults).length || this._shouldWaitForData(false)) {
                 await this.sectionsPromise;
             }
+        }
+
+        // Activate filters if necessary (from url or saved filters)
+
+        const useUrlFilters = router.current.domain || router.current.groupBys;
+        if (useUrlFilters) {
+            this._createUrlFilter(router.current.domain, router.current.context);
+            this._createUrlGroupBy(router.current.groupBys, router.current.orderBy);
+        } else {
+            const defaultFavoriteId = this._createGroupOfFavorites(this.irFilters || []);
+            const activateFavorite = "activateFavorite" in config ? config.activateFavorite : true;
+            this._activateDefaultSearchItems(activateFavorite ? defaultFavoriteId : null);
         }
 
         this.blockNotification = false;
@@ -652,6 +669,28 @@ export class SearchModel extends EventBus {
     getPreFavoriteValues(params) {
         const { preFavorite } = this._getIrFilterDescription(params);
         return preFavorite;
+    }
+
+    /**
+     * Encodes the current active filters in an url to the user clipboard.
+     * This url will be parsed to reactivate filters if shared.
+     */
+    copyViewUrlToClipboard() {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const fullUrl = this._generateViewUrl(baseUrl);
+        if (!window.isSecureContext) {
+            // Can't copy to clipboard if unsafe browser.
+            this.dialogService.add(AlertDialog, {
+                title: _t("URL to copy"),
+                body: _t(
+                    "%(pb)sYou can use this url to share this view with the same filters: \n\n %(url)s %(pe)s",
+                    { url: fullUrl, pb: markup`<p>`, pe: markup`</p>` }
+                ),
+            });
+        } else {
+            navigator.clipboard.writeText(fullUrl);
+            this.notificationService.add(_t("Link copied to clipboard."), { type: "success" });
+        }
     }
 
     /**
@@ -1153,6 +1192,90 @@ export class SearchModel extends EventBus {
             definitionRecordName: definitions[0]?.record_name,
             definitions,
         }));
+    }
+
+    /**
+     * Creates 1 "Shared" filter from URl encoded domain and context.
+     * @param {string} domain - JS domain encoded with encodeUrlSearchParams
+     * @param {Object} context - encoded context to Add to "Share" filter
+     */
+    _createUrlFilter(domain, context) {
+        if (domain) {
+            try {
+                const decodedDomain = decodeUrlSearchParams(domain);
+                this.createNewFilters([
+                    {
+                        context: context ? JSON.parse(decodeUrlSearchParams(context)) : undefined,
+                        description: "Shared",
+                        domain: domain ? new Domain(decodedDomain).toString() : undefined,
+                        name: "sharredDomainFromUrl",
+                    },
+                ]);
+            } catch {
+                return; // Try to activate other url searchParam or default to base url
+            }
+        }
+    }
+
+    /**
+     * Recreates GroupBy (including sub items) filter from encoded parameters
+     * @param {Array<String>} groupBy - encoded list of fields to group by
+     * @param {Object} orderBy - encoded orderBy
+     */
+    _createUrlGroupBy(groupBys, orderBy) {
+        try {
+            const decodedGroupBys = groupBys ? JSON.parse(decodeUrlSearchParams(groupBys)) : [];
+            for (let field of decodedGroupBys) {
+                let intervalId = field.includes(":"); // eg. grouping on "dateorder:quarter"
+                if (intervalId) {
+                    [field, intervalId] = field.split(":");
+                }
+                const existingGroupBy = Object.values(this.searchItems).filter(
+                    (f) => ["groupBy", "dateGroupBy"].includes(f.type) && f.fieldName === field
+                );
+                if (existingGroupBy.length > 0 && !intervalId) {
+                    this.toggleSearchItem(existingGroupBy[0].id);
+                } else if (existingGroupBy.length > 0 && intervalId) {
+                    this.toggleDateGroupBy(existingGroupBy[0].id, intervalId);
+                } else {
+                    const options = intervalId ? { interval: intervalId, invisible: false } : {};
+                    this.createNewGroupBy(field, options);
+                }
+            }
+        } catch {
+            return;
+        }
+        try {
+            if (orderBy) {
+                const parsedOrderBy = JSON.parse(decodeUrlSearchParams(orderBy));
+                this.orderByCount = parsedOrderBy.asc ? "Asc" : "Desc";
+                this.globalOrderBy = parsedOrderBy;
+            }
+        } catch {
+            return;
+        }
+    }
+
+    /**
+     * Generates an URL containing searchModel params (filters with context, groupby and orderBy).
+     */
+    _generateViewUrl(baseUrl) {
+        const {
+            preFavorite: { domain, groupBys, orderBy },
+        } = this._getIrFilterDescription();
+
+        const queryParts = [];
+        if (domain && domain !== "[]") {
+            queryParts.push(`domain=${encodeUrlSearchParams(domain)}`);
+        }
+        if (groupBys && groupBys.length > 0) {
+            queryParts.push(`groupBys=${encodeUrlSearchParams(JSON.stringify(groupBys))}`);
+        }
+        if (orderBy && orderBy.length > 0) {
+            queryParts.push(`orderBy=${encodeUrlSearchParams(JSON.stringify(orderBy))}`);
+        }
+
+        return queryParts.length > 0 ? baseUrl + "?" + queryParts.join("&") : baseUrl;
     }
 
     /**
