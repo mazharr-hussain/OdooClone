@@ -277,21 +277,14 @@ class TestHolidaysOvertime(TransactionCase):
             'attendance_overtime_validation': 'no_validation',
         })
         for emp in [self.employee, self.manager]:
-            self.env['hr.attendance'].create([
-                {
-                    'employee_id': emp.id,
-                    'check_in': datetime(2022, 5, 5, 8),
-                    'check_out': datetime(2022, 5, 5, 12),
-                },
-                {
-                    'employee_id': emp.id,
-                    'check_in': datetime(2022, 5, 5, 13),
-                    'check_out': datetime(2022, 5, 5, 17),
-                }
-            ])
+            self.env['hr.attendance'].create({
+                'employee_id': emp.id,
+                'check_in': datetime(2022, 5, 5, 8),
+                'check_out': datetime(2022, 5, 5, 16),
+            })
 
         self.assertEqual(self.employee.total_overtime, 0, 'Should have 0 hours of overtime')
-        self.assertEqual(self.manager.total_overtime, 9, "Should have 9 hours of overtime")
+        self.assertEqual(self.manager.total_overtime, 8, "Should have 8 hours of overtime")
 
     def test_public_leave_overtime_without_timing_rule(self):
         self.manager.company_id = self.env.company
@@ -308,7 +301,7 @@ class TestHolidaysOvertime(TransactionCase):
             self.env['hr.attendance'].create({
                 'employee_id': emp.id,
                 'check_in': datetime(2022, 5, 5, 8),
-                'check_out': datetime(2022, 5, 5, 17),
+                'check_out': datetime(2022, 5, 5, 16),
             })
 
         self.assertEqual(self.employee.total_overtime, 0, 'Should have 0 hours of overtime')

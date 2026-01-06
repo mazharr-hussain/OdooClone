@@ -2261,10 +2261,9 @@ class TestLeaveRequests(TestHrHolidaysCommon):
     def test_multi_timeoff_wizard_half_day_outside_company_calendar_period(self):
         evening_calendar = self.env['resource.calendar'].create({
             'name': 'Evening Calendar',
-            'tz': 'Europe/Brussels',
             'company_id': False,
             'attendance_ids': [(5, 0, 0),
-                (0, 0, {'name': 'Monday Afternoon', 'dayofweek': '0', 'hour_from': 19, 'hour_to': 22, 'day_period': 'afternoon'}),
+                (0, 0, {'dayofweek': '0', 'hour_from': 19, 'hour_to': 22}),
             ],
         })
         employee_1, employee_2 = self.env['hr.employee'].sudo().create([
@@ -2273,6 +2272,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             }, {
                 'name': 'Emp2',
                 'resource_calendar_id': evening_calendar.id,
+                'tz': 'Europe/Brussels',
             },
         ])
         leave_wizard = self.env['hr.leave.generate.multi.wizard'].create({
@@ -2607,15 +2607,12 @@ class TestLeaveRequests(TestHrHolidaysCommon):
 
     @freeze_time("2025-12-19")
     def test_duration_flexible_employee_different_timezone(self):
-        calendar = self.env['resource.calendar'].create({
-            'name': 'Test calendar',
+        self.employee_emp.write({
+            'tz': 'Australia/Darwin',
+            'resource_calendar_id': False,
+            'hours_per_week': 56,
             'hours_per_day': 8,
-            'full_time_required_hours': 56,
-            'flexible_hours': True
         })
-
-        self.employee_emp.tz = 'Australia/Darwin'
-        self.employee_emp.resource_calendar_id = calendar
         self.env.user.tz = 'Europe/Brussels'
 
         self.holidays_type_1.request_unit = 'hour'

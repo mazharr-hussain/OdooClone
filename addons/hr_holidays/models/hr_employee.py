@@ -695,8 +695,8 @@ class HrEmployee(models.Model):
             attendances = [att for att in init_attendances if att['day_period'] == day_period]
             for attendance in filter(lambda att: att['day_period'] == 'full_day', init_attendances):
                 attendance.update({
-                    'hour_from': attendance['hour_from'] if day_period == 'morning' else 12,
-                    'hour_to': attendance['hour_to'] if day_period == 'afternoon' else 12,
+                    'hour_from': min(attendance['hour_from'], 12) if day_period == 'morning' else 12,
+                    'hour_to': max(attendance['hour_to'], 12) if day_period == 'afternoon' else 12,
                 })
                 attendances.append(attendance)
 

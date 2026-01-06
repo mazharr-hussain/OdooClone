@@ -151,21 +151,20 @@ class TestHrAttendanceOvertime(HttpCase):
             },
         ])
 
-        self.assertEqual(morning_att.overtime_status, 'to_approve')
+        self.assertEqual(morning_att.overtime_status, False)
         self.assertEqual(afternoon_att.overtime_status, 'to_approve')
         self.assertAlmostEqual(morning_att.validated_overtime_hours, 0, 2)
         self.assertAlmostEqual(afternoon_att.validated_overtime_hours, 0, 2)
         self.assertEqual(morning_att.employee_id.total_overtime, 0)
 
-        (morning_att | afternoon_att).action_approve_overtime()
+        afternoon_att.action_approve_overtime()
 
-        self.assertEqual(morning_att.overtime_status, 'approved')
         self.assertEqual(afternoon_att.overtime_status, 'approved')
         self.assertAlmostEqual(morning_att.validated_overtime_hours, 0, 2)
         self.assertAlmostEqual(afternoon_att.validated_overtime_hours, 3, 2)
         self.assertAlmostEqual(morning_att.employee_id.total_overtime, 3, 2)
 
-        (morning_att | afternoon_att).action_refuse_overtime()
+        afternoon_att.action_refuse_overtime()
         self.assertEqual(morning_att.employee_id.total_overtime, 0, 0)
         self.assertEqual(afternoon_att.employee_id.total_overtime, 0, 0)
 
@@ -489,7 +488,7 @@ class TestHrAttendanceOvertime(HttpCase):
         # as his ruleset is per day; this employee works from 23h to 0h the 19th
         # and from 0h to 12h the 30th -> so he did 4h of overtime for this day
 
-        self.assertAlmostEqual(early_attendance2.overtime_hours, 5)
+        self.assertAlmostEqual(early_attendance2.overtime_hours, 4)
         overtime_record2 = self.env['hr.attendance.overtime.line'].search([('employee_id', '=', self.europe_employee.id),
                                                               ('date', '=', datetime(2024, 5, 30))])
         self.assertAlmostEqual(overtime_record2.duration, 4)
@@ -828,27 +827,25 @@ class TestHrAttendanceOvertime(HttpCase):
         })
         # hours are with the Europe/Brussels timezone
         # This employee works from 9h -> 0h (the 2nd)
-        # he should works 8h (+1h because he works on lunch time)
-        # so 15h - 1h = 14h of working attendance
-        # 14 - 8 = 6h of overtime
+        # he should works 8h
+        # 15 - 8 = 7h of overtime
         # and from 0h -> 13h (the 3rd)
-        # he should works 8h (+1h because he works on lunch time)
-        # so 13h - 1h = 12h of working attendance
-        # 12 - 8 = 4h of overtime
-        # so he should have 10 hours of overtime this day
+        # he should works 8h
+        # 13 - 8 = 5h of overtime
+        # so he should have 12 hours of overtime this day
         overtime = self.env['hr.attendance.overtime.line'].search([
             ('employee_id', '=', self.employee.id),
         ])
-        self.assertItemsEqual(overtime.mapped('duration'), [6, 4])
+        self.assertItemsEqual(overtime.mapped('duration'), [7, 5])
         self.assertEqual(attendance.validated_overtime_hours, 0)
         overtime.action_approve()
-        self.assertEqual(attendance.validated_overtime_hours, 10)
+        self.assertEqual(attendance.validated_overtime_hours, 12)
         self.assertEqual(attendance.overtime_hours, attendance.validated_overtime_hours)
 
         attendance.action_refuse_overtime()
         self.assertEqual(attendance.validated_overtime_hours, 0)
 
-        # Create 2 attendance to avoid to work during lunch period; the overtime duration should be the same
+        # Create 2 attendance to avoid to work during lunch period; the overtime duration should be one hour less
         attendances = self.env['hr.attendance'].create([
             {
                 'employee_id': self.employee.id,
@@ -857,7 +854,7 @@ class TestHrAttendanceOvertime(HttpCase):
             }, {
                 'employee_id': self.employee.id,
                 'check_in': datetime(2025, 12, 18, 12, 0),  # == 13h Europe/Bussels
-                'check_out': datetime(2025, 12, 19, 12, 0)
+                'check_out': datetime(2025, 12, 19, 11, 0)
             },
         ])
         overtimes = self.env['hr.attendance.overtime.line'].search([
@@ -948,14 +945,9 @@ class TestHrAttendanceOvertime(HttpCase):
             ('employee_id', 'in', [self.employee.id, self.europe_employee.id]),
         ]).grouped('employee_id')
         self._check_overtimes(overtimes_by_employee.get(self.employee), [
-            {  # 7:00 -> 8:00
+            {  # 7:00 -> 8:00 & 12:00 -> 13:00 (no check out during lunch)
                 'date': date(2025, 8, 20),
-                'duration': 1,
-            },
-            {  # 12:00 -> 13:00 (no checkout during lunch time)
-                'date': date(2025, 8, 20),
-                'time_start': datetime(2025, 8, 20, 10, 0),
-                'time_stop': datetime(2025, 8, 20, 11, 0),
+                'duration': 2,
             },
             {  # 14:00 -> 15:00
                 'date': date(2025, 8, 20),
@@ -964,9 +956,9 @@ class TestHrAttendanceOvertime(HttpCase):
         ])
 
         self._check_overtimes(overtimes_by_employee.get(self.europe_employee), [
-            {  # 7:00 -> 8:00
+            {  # 7:00 -> 8:00 & 12:00 -> 13:00 (no check out during lunch)
                 'date': date(2025, 8, 20),
-                'duration': 1,
+                'duration': 2,
             },
             {  # 14:00 -> 15:00
                 'date': date(2025, 8, 20),
@@ -1161,7 +1153,7 @@ class TestHrAttendanceOvertime(HttpCase):
                 }
             ])
 
-            self.assertAlmostEqual(sum(attendances_company_be.mapped('overtime_hours')), 9, 2, "Employee from Company 1 should have overtime for working on a public holiday.")
+            self.assertAlmostEqual(sum(attendances_company_be.mapped('overtime_hours')), 8, 2, "Employee from Company 1 should have overtime for working on a public holiday.")
             self.assertAlmostEqual(sum(attendances_company_de.mapped('overtime_hours')), 0, 2, "Employee from Company 2 should not have overtime for working on a non-holiday day.")
 
     def test_officer_access_on_overtime_records(self):
