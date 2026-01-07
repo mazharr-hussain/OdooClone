@@ -3,9 +3,19 @@
 
 <t t-name="mail.Activity">
     <div class="o-mail-Activity d-flex py-1 mb-2" t-on-click="onClick">
+<<<<<<< 2e396f45f6f13aaca81905ee2b51028ca0020015
         <div class="o-mail-Activity-sidebar d-flex flex-shrink-0 position-relative align-items-start justify-content-center">
             <div class="o-mail-Activity-avatarContainer position-relative d-flex align-items-center justify-content-center" t-att-role="props.activity.persona ? 'button' : 'img'" t-on-click="onClickAvatar">
                 <img t-if="props.activity.persona" class="w-100 h-100 rounded o_object_fit_cover" t-att-src="props.activity.persona.avatarUrl" />
+||||||| 1a9041a064972bbe2404c764c5324089d4d3172b
+        <div class="o-mail-Activity-sidebar d-flex flex-shrink-0 justify-content-center align-items-start">
+            <div class="o-mail-Activity-avatarContainer position-relative" role="button" t-on-click="onClickAvatar">
+                <img class="w-100 h-100 rounded o_object_fit_cover" t-att-src="props.activity.persona.avatarUrl" />
+=======
+        <div class="o-mail-Activity-sidebar d-flex flex-shrink-0 justify-content-center align-items-start">
+            <div class="o-mail-Activity-avatarContainer position-relative" role="button" t-on-click="onClickAvatar">
+                <img class="o-mail-Activity-avatar o_avatar rounded" t-att-src="props.activity.persona.avatarUrl" />
+>>>>>>> ef9e013dcfe41d2b255bd0c6c4c8644874f4cba9
                 <div
                     class="o-mail-Activity-iconContainer rounded-circle d-flex align-items-center justify-content-center"
                     t-att-class="{
