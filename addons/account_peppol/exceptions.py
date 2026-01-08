@@ -108,6 +108,32 @@ def _get_translation_lambda_message(translation_lambda: Callable[..., str], args
         return translation_lambda(*dummy_args)
 
 
+def get_peppol_error_message(error_vals: dict):
+    """
+    Helper to process the error dictionary returned from the IAP response.
+    It will only get the code (or EBMS code) and map it to the correct translated message.
+    :param dict error_vals: the dictionary of encoded error json generated from the `_json` method in `peppol_proxy`
+    :return: the translated error message
+    :rtype: str
+    """
+    # handles errors raised directly from jsonrpc routes instead of being caught and converted
+    if error_vals.get('data', {}).get('context'):
+        error_vals = error_vals['data']['context']
+    if (ebms_code := error_vals.get('ebms_code')) and ebms_code != 4:
+        # Error with ebMS code is originally from PeppolInboundError
+        # In most case, ebMS message will be better and more specific, except for when the code is 4 (general "Other" message)
+        error_message = get_ebms_message(error_vals)
+    else:
+        error_message = get_exception_message(error_vals)
+
+    return _(
+        "Peppol Error [code=%(error_code)s]: %(error_subject)s\n%(error_message)s",
+        error_code=error_vals['code'],
+        error_subject=error_vals['subject'],
+        error_message=error_message,
+    )
+
+
 def get_exception_message(error_vals: dict):
     """
     :param error_vals: this dictionary must contain the following keys:
