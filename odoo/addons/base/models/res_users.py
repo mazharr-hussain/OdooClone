@@ -1295,6 +1295,36 @@ class ResUsers(models.Model):
         """ If an MFA method is enabled, returns the URL for its second step. """
         return
 
+    # Access tokens API
+    # Only administrator can manage access tokens.
+    # It is also necessary to check access to the record in order to verify the
+    # ir.rules (and match the business logic).
+    # An administrator who does not have a specific group for granting a token
+    # may need the sudoed record.
+
+    @api.model
+    def _grant_access_token(self, record, scope, expiration=None, owner=None):
+        if not self.env.is_admin() or record.check_access('write'):
+            raise AccessError(_("Only administrators can grant access tokens."))
+        return self.env['ir.access.token'].sudo()._grant(record, scope, expiration, owner)
+
+    @api.model
+    def _verify_access_token(self, token, scope, owner=None, sudo_record=True):
+        if not self.env.is_admin():
+            raise AccessError(_("Only administrators can verify access tokens."))
+        return self.env['ir.access.token'].sudo()._verify(token, scope, owner, sudo_record)
+
+    @api.model
+    def _revoke_access_token(self, record, scope, owner=None):
+        if not self.env.is_admin() or record.check_access('write'):
+            raise AccessError(_("Only administrators can revoke access tokens."))
+        return self.env['ir.access.token'].sudo()._revoke(record, scope, owner)
+
+    @api.model
+    def _retrieve_access_token(self, record, scope, owner=None):
+        if not self.env.is_admin() or record.check_access('read'):
+            raise AccessError(_("Only administrators can retrieve access tokens."))
+        return self.env['ir.access.token'].sudo()._retrieve(record, scope, owner)
 
 ResUsersPatchedInTest = ResUsers
 
