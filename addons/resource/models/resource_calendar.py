@@ -521,7 +521,7 @@ class ResourceCalendar(models.Model):
             day_hours[start.date()] += interval_hours
 
         for day, hours in day_hours.items():
-            if len(self) == 1 and self.is_duration_based_on_date(day):
+            if len(self) == 1 and self._is_duration_based_on_date(day):
                 hours_per_day = self._get_duration_based_work_hours_on_date(day)
                 day_days[start.date()] += hours / hours_per_day if hours_per_day else 0
             else:
@@ -788,7 +788,7 @@ class ResourceCalendar(models.Model):
         dayofweek = str(date.weekday())
         return working_days[dayofweek]
 
-    def is_duration_based_on_date(self, date):
+    def _is_duration_based_on_date(self, date):
         self.ensure_one()
         return any(att.duration_based for att in self.attendance_ids.filtered(lambda a: int(a.dayofweek) == date.weekday()))
 

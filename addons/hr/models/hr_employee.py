@@ -91,8 +91,6 @@ class HrEmployee(models.Model):
     resource_id = fields.Many2one('resource.resource', required=True)
     # required because the mixin already creates it so it is not related to the version_id
     resource_calendar_id = fields.Many2one(related='version_id.resource_calendar_id', inherited=True, index=False, store=False, check_company=True)
-    hours_per_week = fields.Float(related='version_id.hours_per_week', inherited=True, index=False, store=False)
-    hours_per_day = fields.Float(related='version_id.hours_per_day', inherited=True, index=False, store=False)
     user_id = fields.Many2one(
         'res.users', 'User',
         related='resource_id.user_id',
@@ -250,7 +248,9 @@ class HrEmployee(models.Model):
         'hr.employee.category', 'employee_category_rel',
         'employee_id', 'category_id', groups="hr.group_hr_user",
         string='Tags')
-    tz = fields.Selection(tracking=True)
+    tz = fields.Selection(readonly=False, related="version_id.tz", inherited=True, tracking=True)
+    hours_per_week = fields.Float(readonly=False, related="version_id.hours_per_week", inherited=True)
+    hours_per_day = fields.Float(readonly=False, related="version_id.hours_per_day", inherited=True)
     # misc
     color = fields.Integer('Color Index', default=0)
     barcode = fields.Char(string="Badge ID", help="ID used for employee identification.", groups="hr.group_hr_user", copy=False)
@@ -1785,10 +1785,20 @@ class HrEmployee(models.Model):
             return res
 
         date_from = fields.Date.to_date(date_from)
-        for employee in self:
-            employee_versions_sudo = employee.sudo().version_ids.filtered(lambda v: v._is_in_contract(date_from))
-            if employee_versions_sudo:
-                res[employee.id] = employee_versions_sudo[0].resource_calendar_id.sudo(False)
+        versions_by_employee = self.env['hr.version'].sudo()._read_group(
+            domain=[
+                ('contract_date_start', '!=', False),
+                ('contract_date_start', '<=', date_from),
+                '|',
+                    ('contract_date_end', '=', False),
+                    ('contract_date_end', '>=', date_from),
+            ],
+            groupby=['employee_id'],
+            aggregates=['id:recordset'],
+        )
+        for employee, versions in versions_by_employee:
+            if versions:
+                res[employee.id] = versions[0].resource_calendar_id.sudo(False)
         return res
 
     def _get_hours_per_week_batch(self, date_from=None):
@@ -1797,10 +1807,20 @@ class HrEmployee(models.Model):
             return res
 
         date_from = fields.Date.to_date(date_from)
-        for employee in self:
-            employee_versions_sudo = employee.sudo().version_ids.filtered(lambda v: v._is_in_contract(date_from))
-            if employee_versions_sudo:
-                res[employee.id] = employee_versions_sudo[0].hours_per_week
+        versions_by_employee = self.env['hr.version'].sudo()._read_group(
+            domain=[
+                ('contract_date_start', '!=', False),
+                ('contract_date_start', '<=', date_from),
+                '|',
+                    ('contract_date_end', '=', False),
+                    ('contract_date_end', '>=', date_from),
+            ],
+            groupby=['employee_id'],
+            aggregates=['id:recordset'],
+        )
+        for employee, versions in versions_by_employee:
+            if versions:
+                res[employee.id] = versions[0].hours_per_week
         return res
 
     def _get_hours_per_day_batch(self, date_from=None):
@@ -1809,10 +1829,20 @@ class HrEmployee(models.Model):
             return res
 
         date_from = fields.Date.to_date(date_from)
-        for employee in self:
-            employee_versions_sudo = employee.sudo().version_ids.filtered(lambda v: v._is_in_contract(date_from))
-            if employee_versions_sudo:
-                res[employee.id] = employee_versions_sudo[0].hours_per_day
+        versions_by_employee = self.env['hr.version'].sudo()._read_group(
+            domain=[
+                ('contract_date_start', '!=', False),
+                ('contract_date_start', '<=', date_from),
+                '|',
+                    ('contract_date_end', '=', False),
+                    ('contract_date_end', '>=', date_from),
+            ],
+            groupby=['employee_id'],
+            aggregates=['id:recordset'],
+        )
+        for employee, versions in versions_by_employee:
+            if versions:
+                res[employee.id] = versions[0].hours_per_day
         return res
 
     def _get_version_periods(self, start, stop, field=None, check_contract=False):

@@ -5,7 +5,7 @@ from odoo import api, fields, models
 class ResourceCalendarAttendance(models.Model):
     _name = 'resource.calendar.attendance'
     _description = "Work Detail"
-    _order = 'dayofweek, hour_from'
+    _order = 'sequence, dayofweek, hour_from'
 
     dayofweek = fields.Selection([
         ('0', 'Monday'),
@@ -25,13 +25,15 @@ class ResourceCalendarAttendance(models.Model):
     # value but can be manually overridden.
     duration_hours = fields.Float(compute='_compute_duration_hours', string='Hours', store=True, readonly=False)
     calendar_id = fields.Many2one("resource.calendar", string="Resource's Calendar", required=True, index=True, ondelete='cascade')
-    duration_based = fields.Boolean(compute='_compute_duration_based', search='_search_duration_based')
+    duration_based = fields.Boolean(compute='_compute_duration_based', store=True)
     day_period = fields.Selection([
         ('morning', 'Morning'),
         ('afternoon', 'Afternoon'),
         ('full_day', 'Full Day')], store=True, compute='_compute_day_period')
     display_type = fields.Selection([
         ('line_section', "Section")], default=False, help="Technical field for UX purpose.")
+    sequence = fields.Integer(default=10,
+        help="Gives the sequence of this line when displaying the resource calendar.")
 
     @api.onchange('hour_from')
     def _onchange_hour_from(self):
@@ -45,7 +47,7 @@ class ResourceCalendarAttendance(models.Model):
         self.hour_to = min(self.hour_to, 24)
         self.hour_to = max(self.hour_to, 0.0)
 
-        if self.hour_from != 0.0 and self.hour_to == 0.0:
+        if self.hour_from and not self.hour_to:
             self.hour_from = 0.0
 
         # avoid wrong order
@@ -64,15 +66,7 @@ class ResourceCalendarAttendance(models.Model):
     @api.depends('hour_from', 'hour_to')
     def _compute_duration_based(self):
         for attendance in self:
-            attendance.duration_based = attendance.hour_from == attendance.hour_to == 0
-
-    def _search_duration_based(self, operator, value):
-        if operator not in ('=', '!=') or value not in (True, False):
-            return NotImplemented
-        if (operator == '=' and value) or (operator == '!=' and not value):
-            return [('hour_from', '=', '0'), ('hour_to', '=', '0')]
-        else:
-            return ['|', ('hour_from', '!=', '0'), ('hour_to', '!=', '0')]
+            attendance.duration_based = not attendance.hour_from and not attendance.hour_to
 
     @api.depends('duration_hours', 'hour_from', 'hour_to')
     def _compute_day_period(self):
@@ -92,6 +86,13 @@ class ResourceCalendarAttendance(models.Model):
         for attendance in self.filtered(lambda att: att.hour_from or att.hour_to):
             attendance.duration_hours = max(0, attendance.hour_to - attendance.hour_from)
 
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        dayofweek_selection = dict(self._fields['dayofweek']._description_selection(self.env))
+        day_period_selection = dict(self._fields['day_period']._description_selection(self.env))
+        for record in self.filtered(lambda l: not l.display_type):
+            record.display_name = f"{dayofweek_selection[record.dayofweek]} ({day_period_selection[record.day_period]})"
+
     def _copy_attendance_vals(self):
         self.ensure_one()
         return {
@@ -100,6 +101,7 @@ class ResourceCalendarAttendance(models.Model):
             'hour_from': self.hour_from,
             'hour_to': self.hour_to,
             'display_type': self.display_type,
+            'sequence': self.sequence,
         }
 
     def _is_work_period(self):

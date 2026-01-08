@@ -658,7 +658,7 @@ class HrEmployee(models.Model):
             version = self._get_version(target_date)
             if version.is_fully_flexible:
                 return (0, 24)
-            if version.is_flexible or version.resource_calendar_id.is_duration_based_on_date(target_date):
+            if version.is_flexible or version.resource_calendar_id._is_duration_based_on_date(target_date):
                 # Quick calculation to center flexible hours around 12PM midday
                 if version.is_flexible:
                     hours_day = version.hours_per_day
@@ -687,7 +687,7 @@ class HrEmployee(models.Model):
                 'hour_from': hour_from,
                 'hour_to': hour_to,
                 'dayofweek': dayofweek,
-                'day_period': day_period
+                'day_period': day_period,
             } for dayofweek, day_period, hour_from, hour_to in init_attendances
         ]
 

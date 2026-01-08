@@ -89,7 +89,6 @@
                             </group>
                             <field name="attendance_ids" widget="section_one2many"/>
                         </page>
-
                     </notebook>
                 </sheet>
             </form>

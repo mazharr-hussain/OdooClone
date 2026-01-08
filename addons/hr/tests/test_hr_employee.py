@@ -81,12 +81,12 @@ class TestHrEmployee(TestHrCommon):
     def test_employee_resource(self):
         _tz = 'Pacific/Apia'
         self.res_users_hr_officer.company_id.tz = _tz
-        Employee = self.env['hr.employee'].with_user(self.res_users_hr_officer)
+        Employee = self.env['hr.employee'].with_user(self.res_users_hr_officer).with_context({'tz': 'Europe/Brussels'})
         employee_form = Form(Employee)
         employee_form.name = 'Raoul Grosbedon'
         employee_form.work_email = 'raoul@example.com'
         employee = employee_form.save()
-        self.assertEqual(employee.tz, _tz)
+        self.assertEqual(employee.tz, 'Europe/Brussels')
 
     def test_employee_timezone(self):
         self.res_users_hr_officer.tz = "Africa/Cairo"
@@ -540,6 +540,7 @@ class TestHrEmployee(TestHrCommon):
     def test_is_flexible(self):
         employee = self.env['hr.employee'].create({
             'name': 'Employee',
+            'tz': 'Asia/Tokyo',
         })
         self.assertTrue(employee.resource_calendar_id)
         self.assertFalse(employee.is_flexible)

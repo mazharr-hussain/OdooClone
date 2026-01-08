@@ -9,6 +9,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models
 from odoo.addons.base.models.res_partner import _tz_get
+from odoo.exceptions import ValidationError
 from odoo.tools import get_lang, babel_locale_parse
 from odoo.tools.intervals import Intervals
 from odoo.tools.date_utils import localized, sum_intervals, to_timezone, weeknumber, weekstart, weekend
@@ -56,6 +57,17 @@ class ResourceResource(models.Model):
         _tz_get, string='Timezone', required=True,
         default=lambda self: self.env.context.get('tz') or self.env.user.tz or 'UTC')
 
+    @api.constrains('calendar_id', 'hours_per_week', 'hours_per_day')
+    def _check_hours_per_week_day(self):
+        for resource in self:
+            hours_per_week = resource.hours_per_week
+            hours_per_day = resource.hours_per_day
+            if not resource.calendar_id and hours_per_week and hours_per_day:
+                if hours_per_day < (hours_per_week / 7):
+                    raise ValidationError(self.env._("The average hours per day is too low compared to the number of hours per week"))
+                if hours_per_day > hours_per_week:
+                    raise ValidationError(self.env._("The average hours per day is too high compared to the number of hours per week"))
+
     _check_time_efficiency = models.Constraint(
         'CHECK(time_efficiency>0)',
         'Time efficiency must be strictly positive',
@@ -73,7 +85,7 @@ class ResourceResource(models.Model):
                 values['calendar_id'] = self.env['res.company'].browse(values['company_id']).resource_calendar_id.id
             if not values.get('tz'):
                 # retrieve timezone on user
-                tz = self.env['res.users'].browse(values.get('user_id')).tz
+                tz = self.env['res.users'].browse(values.get('user_id')).tz or self.env['res.company'].browse(values.get('company_id')).tz
                 if tz:
                     values['tz'] = tz
         return super().create(vals_list)
@@ -348,9 +360,9 @@ class ResourceResource(models.Model):
                 # custom timeoff can divide a day to > 1 intervals
                 duration_per_day[day] += (interval_end - interval_start).total_seconds() / 3600
 
+            full_time_required_hours = resource.calendar_id.full_time_required_hours if resource.calendar_id else resource.company_id.resource_calendar_id.hours_per_week
+            hours_per_day = resource.calendar_id.hours_per_day if resource.calendar_id else resource.hours_per_day
             for day, hours in duration_per_day.items():
-                hours_per_week = resource.calendar_id.hours_per_week if resource.calendar_id else resource.hours_per_week
-                hours_per_day = resource.calendar_id.hours_per_day if resource.calendar_id else resource.hours_per_day
                 day_working_hours = min(hours, hours_per_day)
                 # only days inside the original period
                 if day >= start_day and day <= end_day:
@@ -359,7 +371,7 @@ class ResourceResource(models.Model):
                 year_week = weeknumber(babel_locale_parse(locale), day)
                 year, week = year_week
                 if (year < end_year) or (year == end_year and week <= end_week):
-                    resource_hours_per_week[resource.id][year_week] = min(hours_per_week, day_working_hours + resource_hours_per_week[resource.id][year_week])
+                    resource_hours_per_week[resource.id][year_week] = min(full_time_required_hours, day_working_hours + resource_hours_per_week[resource.id][year_week])
 
         for calendar, resources in calendar_resources.items():
             domain = [('calendar_id', '=', False)] if not calendar else None

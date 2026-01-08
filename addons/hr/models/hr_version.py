@@ -141,8 +141,8 @@ class HrVersion(models.Model):
     departure_date = fields.Date(string="Departure Date", groups="hr.group_hr_user", copy=False, tracking=1)
 
     resource_calendar_id = fields.Many2one('resource.calendar', inverse='_inverse_resource_calendar_id', check_company=True, string="Working Hours", tracking=1)
-    hours_per_week = fields.Float(string="Hours per Week", inverse='_inverse_hours_per_week', compute='_compute_hours_per_week', store=True, readonly=False)
-    hours_per_day = fields.Float(string="Hours per Day", inverse='_inverse_hours_per_day', compute='_compute_hours_per_day', store=True, readonly=False)
+    hours_per_week = fields.Float(string="Hours per Week", compute='_compute_hours_per_week', store=True, readonly=False)
+    hours_per_day = fields.Float(string="Hours per Day", compute='_compute_hours_per_day', store=True, readonly=False)
     is_flexible = fields.Boolean(compute='_compute_is_flexible', store=True, groups="hr.group_hr_user")
     is_fully_flexible = fields.Boolean(compute='_compute_is_flexible', store=True, groups="hr.group_hr_user")
     tz = fields.Selection(_tz_get, string='Timezone', required=True, default=lambda self: self.env.context.get('tz') or self.env.user.tz or 'UTC')
@@ -601,24 +601,10 @@ class HrVersion(models.Model):
             if not resource.hours_per_week:
                 resource.hours_per_week = resource.hours_per_day * 7
 
-    def _inverse_hours_per_week(self):
-        for employee, versions in self.grouped('employee_id').items():
-            current_version = employee.current_version_id
-            for version in versions:
-                if version == current_version and employee.resource_id.hours_per_week != version.hours_per_week:
-                    employee.resource_id.hours_per_week = version.hours_per_week
-
     @api.depends('hours_per_week')
     def _compute_hours_per_day(self):
         for resource in self:
             resource.hours_per_day = resource.hours_per_week / 7
-
-    def _inverse_hours_per_day(self):
-        for employee, versions in self.grouped('employee_id').items():
-            current_version = employee.current_version_id
-            for version in versions:
-                if version == current_version and employee.resource_id.hours_per_day != version.hours_per_day:
-                    employee.resource_id.hours_per_day = version.hours_per_day
 
     def _get_salary_costs_factor(self):
         self.ensure_one()
