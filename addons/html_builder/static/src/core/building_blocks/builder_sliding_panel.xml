@@ -2,12 +2,18 @@
 <templates xml:space="preserve">
 
 <t t-name="html_builder.BuilderSlidingPanel">
+    <t t-set="hasButtonContent" t-value="props.slots and props.slots.buttonContent"/>
     <button t-ref="openButton"
         class="o-hb-btn btn"
         t-on-click="showSlidingPanel"
-        t-att-class="props.class + (props.textContent ? '' : ' fa ' + props.icon)"
+        t-att-class="props.class + ((hasButtonContent || props.textContent) ? '' : ' fa ' + props.icon)"
     >
-        <t t-out="props.textContent"/>
+        <t t-if="hasButtonContent">
+            <t t-slot="buttonContent"/>
+        </t>
+        <t t-elif="props.textContent">
+            <t t-out="props.textContent"/>
+        </t>
     </button>
     <div t-ref="slidingPanel"
         class="hb-sliding-panel mb-1 h-100 d-none"
