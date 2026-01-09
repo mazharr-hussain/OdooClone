@@ -471,7 +471,7 @@ class ProductProduct(models.Model):
                 elif last_in := product._get_last_in():
                     product.sudo().with_context(disable_auto_revaluation=True).standard_price = last_in._get_price_unit()
                 continue
-            new_standard_price = product._run_avco()[0]
+            new_standard_price = product.sudo()._run_avco()[0]
             if new_standard_price:
                 product.with_context(disable_auto_revaluation=True).sudo().standard_price = new_standard_price
 
