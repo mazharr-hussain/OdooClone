@@ -41,7 +41,6 @@ class DiscussChannel(models.Model):
         help="Session is closed when either the visitor or the last agent leaves the conversation.",
     )
     livechat_channel_id = fields.Many2one('im_livechat.channel', 'Channel', index='btree_not_null')
-    livechat_operator_id = fields.Many2one('res.partner', string='Operator', index='btree_not_null')
     livechat_channel_member_history_ids = fields.One2many("im_livechat.channel.member.history", "channel_id")
     livechat_expertise_ids = fields.Many2many(
         "im_livechat.expertise",
@@ -164,6 +163,7 @@ class DiscussChannel(models.Model):
         compute="_compute_livechat_matches_self_expertise",
         search="_search_livechat_matches_self_expertise",
     )
+    livechat_agents_usernames = fields.Char(compute="_compute_livechat_agents_usernames")
 
     chatbot_current_step_id = fields.Many2one('chatbot.script.step', string='Chatbot Current Step')
     chatbot_message_ids = fields.One2many('chatbot.message', 'discuss_channel_id', string='Chatbot Messages')
@@ -179,10 +179,6 @@ class DiscussChannel(models.Model):
     livechat_is_escalated = fields.Boolean("Is session escalated", compute="_compute_livechat_is_escalated", store=True)
     rating_last_text = fields.Selection(store=True)
 
-    _livechat_operator_id = models.Constraint(
-        "CHECK((channel_type = 'livechat' and livechat_operator_id is not null) or (channel_type != 'livechat'))",
-        'Livechat Operator ID is required for a channel of type livechat.',
-    )
     _livechat_end_dt_status_constraint = models.Constraint(
         "CHECK(livechat_end_dt IS NULL or livechat_status IS NULL)",
         "Closed Live Chat session should not have a status.",
@@ -418,11 +414,6 @@ class DiscussChannel(models.Model):
     def _sync_field_names(self, res):
         super()._sync_field_names(res)
         res[None].attr("livechat_end_dt", predicate=is_livechat_channel)
-        res[None].one(
-            "livechat_operator_id",
-            "_store_livechat_agent_fields",
-            predicate=is_livechat_channel,
-        )
         res["internal_users"].attr("description", predicate=is_livechat_channel)
         res["internal_users"].attr("livechat_note", predicate=is_livechat_channel)
         res["internal_users"].attr("livechat_status", predicate=is_livechat_channel)
@@ -438,13 +429,6 @@ class DiscussChannel(models.Model):
         res.attr("chatbot_current_step")
         res.one("country_id", ["code", "name"], predicate=is_livechat_channel)
         res.attr("livechat_end_dt", predicate=is_livechat_channel)
-        # sudo - res.partner: accessing livechat operator is allowed
-        res.one(
-            "livechat_operator_id",
-            "_store_livechat_agent_fields",
-            predicate=is_livechat_channel,
-            sudo=True,
-        )
         # sudo - visitor can access to the channel member history of an accessible channel
         res.many(
             "livechat_channel_member_history_ids",
@@ -483,7 +467,7 @@ class DiscussChannel(models.Model):
                 "scriptStep": current_step_sudo.id,
                 "message": step_message.mail_message_id.id,
                 "operatorFound": current_step_sudo.is_forward_operator
-                and channel.livechat_operator_id != chatbot_script.operator_partner_id,
+                and channel._has_agent(),
             }
             store.add(current_step_sudo, "_store_script_step_fields")
             store.add(chatbot_script, "_store_script_fields")
@@ -583,14 +567,17 @@ class DiscussChannel(models.Model):
                 'subtitles': [_lt('Live Chat Conversation'), company.name],
                 'subtitles_highlight_index': 1,
             })
+        agents_name = self.livechat_channel_member_history_ids.filtered(
+            lambda m: m.livechat_member_type != 'visitor'
+        ).mapped(lambda m: m.partner_id.user_livechat_username or m.partner_id.name)
         mail = self.env['mail.mail'].sudo().create({
             'author_id': self.env.user.partner_id.id,
             'body': mail_body,
             'body_html': mail_body_html,
             'email_from': company.catchall_formatted or company.email_formatted,
             'email_to': email_split(email)[0],
-            'subject': _('Conversation with %(agent)s',
-                         agent=self.livechat_operator_id.user_livechat_username or self.livechat_operator_id.name),
+            'subject': _('Conversation with %(agents)s',
+                         agents=', '.join(agents_name) or self.env._('our agent')),
         })
         mail.send()
 
@@ -953,7 +940,6 @@ class DiscussChannel(models.Model):
             # finally, rename the channel to include the operator's name
             channel_sudo._update_forwarded_channel_data(
                 livechat_failure="no_answer",
-                livechat_operator_id=human_operator.partner_id,
                 operator_name=human_operator.livechat_username if human_operator.livechat_username else human_operator.name,
             )
             channel_sudo._add_next_step_message_to_store(chatbot_script_step)
@@ -994,11 +980,10 @@ class DiscussChannel(models.Model):
             member_params['partners'] = partners
         self._add_members(**member_params)
 
-    def _update_forwarded_channel_data(self, /, *, livechat_failure, livechat_operator_id, operator_name):
+    def _update_forwarded_channel_data(self, /, *, livechat_failure, operator_name):
         self.write(
             {
                 "livechat_failure": livechat_failure,
-                "livechat_operator_id": livechat_operator_id,
                 "name": " ".join(
                     [
                         self.env.user.display_name
@@ -1027,3 +1012,25 @@ class DiscussChannel(models.Model):
                     "operatorFound": True,
                 },
             ).bus_send()
+
+    @api.depends("livechat_agent_partner_ids", "livechat_bot_partner_ids")
+    def _compute_livechat_agents_usernames(self):
+        for channel in self:
+            agents = self.livechat_agent_partner_ids
+            if not agents:
+                agents = self.livechat_bot_partner_ids
+            channel.livechat_agents_usernames = ", ".join(
+                agents.mapped(lambda p: p.user_livechat_username or p.name)
+            )
+
+    def _first_agent(self, history=False):
+        self.ensure_one()
+        member_table = "im_livechat.channel.member.history" if history else "discuss.channel.member"
+        agent = self.env[member_table].search_fetch([
+            ("channel_id", "=", self.id),
+            ("livechat_member_type", "=", "agent"),
+        ], limit=1)
+        return agent.mapped("partner_id")
+
+    def _has_agent(self, history=False):
+        return bool(self._first_agent(history=history))

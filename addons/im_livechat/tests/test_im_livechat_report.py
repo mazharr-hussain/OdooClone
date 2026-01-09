@@ -30,7 +30,10 @@ class TestImLivechatReport(TestImLivechatCommon):
             )["channel_id"]
 
         channel = self.env['discuss.channel'].browse(channel_id)
-        self.operator = channel.livechat_operator_id
+        self.operator = self.env["im_livechat.channel.member.history"].search([
+            ("channel_id", "=", channel.id),
+            ("livechat_member_type", "!=", "visitor"),
+        ]).partner_id
 
         self._create_message(channel, self.visitor_user.partner_id, '2023-03-17 06:06:59')
         self._create_message(channel, self.operator, '2023-03-17 08:15:54')
@@ -92,24 +95,24 @@ class TestImLivechatReport(TestImLivechatCommon):
                 "name": "test 1",
                 "channel_type": "livechat",
                 "livechat_channel_id": livechat_channel.id,
-                "livechat_operator_id": operator_1.partner_id.id,
                 "channel_member_ids": [Command.create({"partner_id": partner_1.id})],
             },
             {
                 "name": "test 2",
                 "channel_type": "livechat",
                 "livechat_channel_id": livechat_channel.id,
-                "livechat_operator_id": operator_2.partner_id.id,
                 "channel_member_ids": [Command.create({"partner_id": partner_2.id})],
             },
             {
                 "name": "test 3",
                 "channel_type": "livechat",
                 "livechat_channel_id": livechat_channel.id,
-                "livechat_operator_id": operator_2.partner_id.id,
                 "channel_member_ids": [Command.create({"partner_id": partner_2.id})],
             }]
         )
+        channel_1._add_members(users=operator_1)
+        channel_2._add_members(users=operator_2)
+        channel_3._add_members(users=operator_2)
         self._create_message(channel_1, operator_1.partner_id, "2025-06-26 10:05:00")
         self._create_message(channel_2, operator_2.partner_id, "2025-06-26 10:15:00")
         self._create_message(channel_3, operator_2.partner_id, "2025-06-26 10:25:00")

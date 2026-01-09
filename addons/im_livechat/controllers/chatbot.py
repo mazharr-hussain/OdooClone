@@ -47,8 +47,8 @@ class LivechatChatbotScriptController(http.Controller):
         if current_step := discuss_channel.sudo().chatbot_current_step_id:
             if (
                 current_step.is_forward_operator
-                and discuss_channel.livechat_operator_id
-                != current_step.chatbot_script_id.operator_partner_id
+                # sudo: checking whether there is an operator is allowed
+                and discuss_channel.sudo()._has_agent()
             ):
                 return None
             chatbot = current_step.chatbot_script_id
@@ -87,7 +87,8 @@ class LivechatChatbotScriptController(http.Controller):
                 "id": (next_step.id, posted_message.id),
                 "isLast": next_step._is_last_step(discuss_channel),
                 "operatorFound": next_step.is_forward_operator
-                and discuss_channel.livechat_operator_id != chatbot.operator_partner_id,
+                # sudo: checking whether there is an operator is allowed
+                and discuss_channel.sudo()._has_agent(),
             },
         )
 

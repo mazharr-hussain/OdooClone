@@ -51,7 +51,7 @@ const discussChannelPatch = {
             .map((m) => m.name);
         if (!memberNames.length) {
             const histories =
-                selfMemberType === "visitor"
+                selfMemberType === "visitor" || !selfMemberType
                     ? this.livechat_agent_history_ids
                     : this.livechat_customer_history_ids;
             memberNames = histories

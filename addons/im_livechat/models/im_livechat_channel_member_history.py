@@ -200,7 +200,7 @@ class ImLivechatChannelMemberHistory(models.Model):
         # sudo: res.partner - reading partner related to an accessible channel member history is considered acceptable
         res.one(
             "partner_id",
-            "_store_livechat_username_fields",
+            "_store_livechat_agent_fields",
             predicate=lambda r: not r.guest_id,
             sudo=True,
         )

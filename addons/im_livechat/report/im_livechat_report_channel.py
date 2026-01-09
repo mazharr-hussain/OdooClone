@@ -111,7 +111,7 @@ class Im_LivechatReportChannel(models.Model):
                     WHEN channel_member_history.has_agent THEN
                         EXTRACT('epoch' FROM message_vals.first_agent_message_dt - c.create_date)
                     ELSE
-                        EXTRACT('epoch' FROM message_vals.first_agent_message_dt_legacy - c.create_date)
+                        0
                 END/3600 AS time_to_answer,
                 message_vals.message_count as nbr_message,
                 CASE
@@ -126,7 +126,7 @@ class Im_LivechatReportChannel(models.Model):
                     WHEN C.rating_last_value = 3 THEN 'Neutral'
                     ELSE null
                 END as rating_text,
-                C.livechat_operator_id as partner_id,
+                COALESCE(channel_member_history.first_agent_id, channel_member_history.first_bot_id) as partner_id,
                 CASE WHEN channel_member_history.has_agent THEN 1 ELSE 0 END as handled_by_agent,
                 CASE WHEN channel_member_history.has_bot and not channel_member_history.has_agent THEN 1 ELSE 0 END as handled_by_bot,
                 CASE WHEN channel_member_history.chatbot_script_id IS NOT NULL AND NOT channel_member_history.has_agent THEN channel_member_history.chatbot_script_id ELSE NULL END AS chatbot_script_id,
@@ -143,12 +143,21 @@ class Im_LivechatReportChannel(models.Model):
             """
             FROM discuss_channel C
        LEFT JOIN LATERAL (
-                SELECT BOOL_OR(livechat_member_type = 'agent') AS has_agent,
-                       BOOL_OR(livechat_member_type = 'bot') AS has_bot,
+                SELECT MIN(CASE WHEN livechat_member_type = 'agent' THEN partner_id END) AS first_agent_id,
+                       MIN(CASE WHEN livechat_member_type = 'bot' THEN partner_id END) AS first_bot_id,
+                       BOOL_OR(CASE WHEN livechat_member_type = 'agent' THEN TRUE ELSE FALSE END) AS has_agent,
+                       BOOL_OR(CASE WHEN livechat_member_type = 'bot' THEN TRUE ELSE FALSE END) AS has_bot,
                        MIN(CASE WHEN livechat_member_type = 'visitor' THEN partner_id END) AS visitor_partner_id,
                        MIN(chatbot_script_id) AS chatbot_script_id
-                  FROM im_livechat_channel_member_history
-                 WHERE channel_id = C.id
+                  FROM
+                  (
+
+                    SELECT DISTINCT ON (H.livechat_member_type) H.livechat_member_type, H.partner_id, H.chatbot_script_id
+                      FROM im_livechat_channel_member_history H
+                 LEFT JOIN mail_message M on H.channel_id = M.res_id AND M.model = 'discuss.channel' AND M.author_id = H.partner_id
+                     WHERE H.channel_id = C.id
+                  ORDER BY H.livechat_member_type, M.create_date ASC
+                  )
         ) AS channel_member_history ON TRUE
        LEFT JOIN LATERAL
             (
@@ -212,8 +221,7 @@ class Im_LivechatReportChannel(models.Model):
             (
                 SELECT COUNT(DISTINCT M.id) AS message_count,
                        MIN(CASE WHEN H.livechat_member_type = 'agent' THEN M.create_date END) AS first_agent_message_dt,
-                       MAX(CASE WHEN H.livechat_member_type = 'bot' THEN M.create_date END) AS last_bot_message_dt,
-                       MIN(CASE WHEN M.author_id = C.livechat_operator_id THEN M.create_date END) AS first_agent_message_dt_legacy
+                       MAX(CASE WHEN H.livechat_member_type = 'bot' THEN M.create_date END) AS last_bot_message_dt
                   FROM mail_message M
              LEFT JOIN im_livechat_channel_member_history H on H.channel_id = M.res_id AND (M.author_id = H.partner_id OR M.author_guest_id = H.guest_id)
                  WHERE M.res_id = C.id and M.model = 'discuss.channel'

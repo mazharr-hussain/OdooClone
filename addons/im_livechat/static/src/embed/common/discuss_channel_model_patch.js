@@ -32,15 +32,26 @@ const discussChannelPatch = {
             inverse: "activeLivechats",
         });
     },
-    get displayName() {
-        if (this.channel_type === "livechat" && this.isTransient && this.livechat_operator_id) {
-            return this.getPersonaName(this.livechat_operator_id);
+    getFirstCorrespondent(type) {
+        const fromCorrespondents = this.correspondents.find((c) => c.livechat_member_type === type);
+        if (fromCorrespondents) {
+            return fromCorrespondents;
         }
-        return super.displayName;
+        const fromHistory = this.livechat_channel_member_history_ids.find(
+            (c) => c.livechat_member_type === type
+        );
+        if (fromHistory) {
+            return fromHistory.partner_id;
+        }
+        return undefined;
     },
     get avatarUrl() {
         if (this.channel_type === "livechat") {
-            return this.livechat_operator_id.avatarUrl;
+            const partner =
+                this.getFirstCorrespondent("agent") ?? this.getFirstCorrespondent("bot");
+            if (partner) {
+                return partner.avatarUrl;
+            }
         }
         return super.avatarUrl;
     },

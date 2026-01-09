@@ -6,34 +6,67 @@ from odoo import api, Command, fields, models, _
 from odoo.addons.mail.tools.discuss import Store
 from odoo.exceptions import UserError
 from odoo.tools import get_lang
-from odoo.tools.sql import column_exists, create_column
 
 
 class WebsiteVisitor(models.Model):
     _inherit = 'website.visitor'
 
-    livechat_operator_id = fields.Many2one('res.partner', compute='_compute_livechat_operator_id', store=True, string='Speaking with', index='btree_not_null')
-    livechat_operator_name = fields.Char('Operator Name', related="livechat_operator_id.name")
+    current_livechat_agent_ids = fields.Many2many(
+        "res.partner",
+        compute="_compute_current_livechat_agent_ids",
+        store=True,
+        string="Speaking with",
+        index="btree_not_null",
+    )
+    current_livechat_agent_names = fields.Char(
+        "Operator Names", compute="_compute_current_livechat_agent_names"
+    )
     discuss_channel_ids = fields.One2many('discuss.channel', 'livechat_visitor_id',
                                        string="Visitor's livechat channels", readonly=True)
     session_count = fields.Integer('# Sessions', compute="_compute_session_count")
 
-    def _auto_init(self):
-        # Skip the computation of the field `livechat_operator_id` at the module installation
-        # We can assume no livechat operator attributed to visitor if it was not installed
-        if not column_exists(self.env.cr, "website_visitor", "livechat_operator_id"):
-            create_column(self.env.cr, "website_visitor", "livechat_operator_id", "int4")
-        return super()._auto_init()
-
-    @api.depends('discuss_channel_ids.livechat_end_dt', 'discuss_channel_ids.livechat_operator_id')
-    def _compute_livechat_operator_id(self):
+    @api.depends(
+        "discuss_channel_ids.livechat_end_dt",
+        "discuss_channel_ids.livechat_channel_member_history_ids",
+    )
+    def _compute_current_livechat_agent_ids(self):
         results = self.env["discuss.channel"].search_read(
             [("livechat_visitor_id", "in", self.ids), ("livechat_end_dt", "=", False)],
-            ["livechat_visitor_id", "livechat_operator_id"],
+            ["livechat_visitor_id"],
         )
-        visitor_operator_map = {int(result['livechat_visitor_id'][0]): int(result['livechat_operator_id'][0]) for result in results}
+        agent_history = self.env["im_livechat.channel.member.history"]._read_group(
+            [
+                ("channel_id", "in", [res["id"] for res in results]),
+                ("livechat_member_type", "!=", "visitor"),
+                ("partner_id", "!=", False),
+            ],
+            ["channel_id", "livechat_member_type"],
+            ["partner_id:array_agg"],
+        )
+        agents_by_channel = {}
+        for channel_id, member_type, agents in agent_history:
+            if (
+                member_type == "agent"
+                or member_type == "bot"
+                and channel_id.id not in agents_by_channel
+            ):
+                agents_by_channel[channel_id.id] = agents
+
+        visitor_operator_map = {
+            int(result["livechat_visitor_id"][0]): agents_by_channel[result["id"]]
+            for result in results
+        }
         for visitor in self:
-            visitor.livechat_operator_id = visitor_operator_map.get(visitor.id, False)
+            visitor.current_livechat_agent_ids = visitor_operator_map.get(visitor.id, False)
+
+    @api.depends("current_livechat_agent_ids")
+    def _compute_current_livechat_agent_names(self):
+        for visitor in self:
+            visitor.current_livechat_agent_names = (
+                ", ".join(visitor.current_livechat_agent_ids.mapped("name"))
+                if visitor.current_livechat_agent_ids
+                else False
+            )
 
     @api.depends('discuss_channel_ids')
     def _compute_session_count(self):
@@ -94,7 +127,6 @@ class WebsiteVisitor(models.Model):
             discuss_channel_vals_list.append({
                 "is_pending_chat_request": True,
                 'livechat_channel_id': visitor.website_id.channel_id.id,
-                'livechat_operator_id': operator.partner_id.id,
                 "channel_member_ids": members_to_add,
                 'channel_type': 'livechat',
                 'country_id': country.id,

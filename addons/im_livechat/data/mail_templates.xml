@@ -10,7 +10,7 @@
 <div style="font-size: 13px; padding: 5px 0; white-space:nowrap;">
     Here's a copy of your conversation with
     <!-- sudo: res.users - visitor can access the name of the operator -->
-    <span t-attf-style="color: {{header_background_color}};" t-out="channel.livechat_operator_id.sudo().user_livechat_username or channel.livechat_operator_id.sudo().name"/> on
+    <span t-attf-style="color: {{header_background_color}};" t-out="channel.sudo().livechat_agents_usernames"/> on
     <span t-out="channel.create_date.astimezone(tz).strftime('%m/%d/%y')"/> at
     <span t-out="channel.create_date.astimezone(tz).strftime('%I:%M %p')"/>.
 </div>
