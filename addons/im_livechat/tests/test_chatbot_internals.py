@@ -566,3 +566,38 @@ class ChatbotCase(MailCommon, chatbot_common.ChatbotCase):
         self.assertFalse(step.answer_ids, "Answers were not cleared after step_type was changed.")
         self.assertFalse(step_2.triggering_answer_ids, "Step 2 still has stale triggering answers.")
         self.assertFalse(step_3.triggering_answer_ids, "Step 3 still has stale triggering answers.")
+
+    def test_chatbot_user_input_saved_on_last_step(self):
+        chatbot_script = self.env["chatbot.script"].create({"title": "Test User Input Bot"})
+        self.env["chatbot.script.step"].create([
+            {
+                "step_type": "question_phone",
+                "chatbot_script_id": chatbot_script.id,
+                "message": "Enter your phone number",
+            },
+            {
+                "step_type": "question_email",
+                "chatbot_script_id": chatbot_script.id,
+                "message": "Enter your email address",
+            },
+        ])
+        email_step = chatbot_script.script_step_ids[1]
+        livechat_channel = self.env["im_livechat.channel"].create({
+            "name": "User Input Test Channel",
+            "rule_ids": [
+                Command.create({
+                    "regex_url": "/",
+                    "chatbot_script_id": chatbot_script.id,
+                })
+            ],
+        })
+        self.start_tour(
+            f"/im_livechat/support/{livechat_channel.id}",
+            "im_livechat.chatbot_user_input_saved_on_last_step",
+        )
+        user_answer_message = self.env["chatbot.message"].search([
+            ("script_step_id", "=", email_step.id),
+            ("discuss_channel_id.livechat_channel_id", "=", livechat_channel.id),
+        ], limit=1)
+        self.assertIn("test@example.com", user_answer_message.user_raw_answer, "Email not saved on last step")
+        self.assertTrue(user_answer_message.discuss_channel_id.livechat_end_dt, "Livechat not ended after last step")
