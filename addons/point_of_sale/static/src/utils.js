@@ -1,4 +1,5 @@
 import { parseDateTime, deserializeDateTime } from "@web/core/l10n/dates";
+import { _t } from "@web/core/l10n/translation";
 import { roundDecimals, floatIsZero } from "@web/core/utils/numbers";
 
 /*
@@ -135,7 +136,7 @@ export function parseUTCString(utcStr) {
 
 export function floatCompare(a, b, { decimals } = {}) {
     if (decimals === undefined) {
-        throw new Error("decimals must be provided");
+        throw new Error(_t("decimals must be provided"));
     }
     a = roundDecimals(a, decimals);
     b = roundDecimals(b, decimals);

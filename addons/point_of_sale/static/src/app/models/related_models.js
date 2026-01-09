@@ -1,5 +1,6 @@
 import { reactive, toRaw } from "@odoo/owl";
 import { uuidv4 } from "@point_of_sale/utils";
+import { _t } from "@web/core/l10n/translation";
 
 const ID_CONTAINER = {};
 
@@ -43,7 +44,12 @@ function processModelDefs(modelDefs) {
             // Make sure that the field has a name and consistent with the key.
             if (field.name) {
                 if (fieldName !== field.name) {
-                    throw new Error(`Field name mismatch: ${fieldName} !== ${field.name}`);
+                    throw new Error(
+                        _t("Field name mismatch: %(given)s !== %(expected)s", {
+                            given: fieldName,
+                            expected: field.name,
+                        })
+                    );
                 }
             } else {
                 field.name = fieldName;
@@ -71,7 +77,7 @@ function processModelDefs(modelDefs) {
                         field.name !== f.name
                 );
                 if (others.length > 0) {
-                    throw new Error("Many2many relation must have only one inverse");
+                    throw new Error(_t("Many2many relation must have only one inverse"));
                 }
                 if (!inverseField) {
                     const backRefName = getBackRef(model, field.name);
@@ -445,7 +451,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
 
     function disconnect(field, ownerRecord, recordToDisconnect) {
         if (!recordToDisconnect) {
-            throw new Error("recordToDisconnect is undefined");
+            throw new Error(_t("recordToDisconnect is undefined"));
         }
         const inverse = inverseMap.get(field);
         if (field.type === "many2one") {
@@ -510,7 +516,12 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
             const field = fields[name];
 
             if (field.required && !(name in vals)) {
-                throw new Error(`'${name}' field is required when creating '${model}' record.`);
+                throw new Error(
+                    _t("'%(name)s' field is required when creating '%(model)s' record.", {
+                        name,
+                        model,
+                    })
+                );
             }
 
             if (RELATION_TYPES.has(field.type)) {
@@ -767,10 +778,10 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
 
     function addToCommand(model, command, recordId, fieldName, inverseId) {
         if (!(model in commands)) {
-            throw new Error(`Model ${model} not found`);
+            throw new Error(_t("Model %(model)s not found", { model }));
         }
         if (!(command in commands[model])) {
-            throw new Error(`Command ${command} not found`);
+            throw new Error(_t("Command %(command)s not found", { command }));
         }
         if (typeof recordId !== "number") {
             return;
@@ -851,7 +862,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
             },
             readBy(key, val) {
                 if (!indexes[model].includes(key)) {
-                    throw new Error(`Unable to get record by '${key}'`);
+                    throw new Error(_t("Unable to get record by '%(key)s'", { key }));
                 }
                 const result = this.indexedRecords[model][key][val];
                 if (result instanceof Map) {
@@ -864,7 +875,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
             },
             readAllBy(key) {
                 if (!this.indexes[model].includes(key)) {
-                    throw new Error(`Unable to get record by '${key}'`);
+                    throw new Error(_t("Unable to get record by '%(key)s'", { key }));
                 }
                 const record = this.indexedRecords[model][key];
                 if (record[Object.keys(record)[0]] instanceof Map) {
@@ -964,7 +975,7 @@ export function createRelatedModels(modelDefs, modelClasses = {}, opts = {}) {
             // External callbacks
             addEventListener(event, callback) {
                 if (!AVAILABLE_EVENT.includes(event)) {
-                    throw new Error(`Event '${event}' is not available`);
+                    throw new Error(_t("Event '%(event)s' is not available", { event }));
                 }
 
                 if (!(event in callbacks[model])) {

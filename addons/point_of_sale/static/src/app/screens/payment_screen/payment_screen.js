@@ -319,7 +319,7 @@ export class PaymentScreen extends Component {
                 } else {
                     throw {
                         code: 401,
-                        message: "Backend Invoice",
+                        message: _t("Backend Invoice"),
                         data: { order: this.currentOrder },
                     };
                 }

@@ -3,6 +3,7 @@ import { usePos } from "@point_of_sale/app/store/pos_hook";
 import { Component, useState } from "@odoo/owl";
 import { Orderline } from "@point_of_sale/app/generic_components/orderline/orderline";
 import { OrderWidget } from "@point_of_sale/app/generic_components/order_widget/order_widget";
+import { _t } from "@web/core/l10n/translation";
 
 export class SplitBillScreen extends Component {
     static template = "pos_restaurant.SplitBillScreen";
@@ -75,7 +76,7 @@ export class SplitBillScreen extends Component {
         }
         const lastChar = latestOrderName[latestOrderName.length - 1];
         if (lastChar === "Z") {
-            throw new Error("You cannot split the order into more than 26 parts!");
+            throw new Error(_t("You cannot split the order into more than 26 parts!"));
         }
         const nextChar = String.fromCharCode(lastChar.charCodeAt(0) + 1);
         return `${latestOrderName.slice(0, -1)}${nextChar}`;

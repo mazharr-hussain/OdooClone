@@ -2,6 +2,7 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { useAutoFocusToLast } from "@point_of_sale/app/utils/hooks";
 import { Component, useState, useRef } from "@odoo/owl";
 import { EditListInput } from "@point_of_sale/app/store/select_lot_popup/edit_list_input/edit_list_input";
+import { _t } from "@web/core/l10n/translation";
 
 /**
  * Given a array of { id, text }, we show the user this popup to be able to modify this given array.
@@ -71,7 +72,7 @@ export class EditListPopup extends Component {
         useAutoFocusToLast();
         this.editListRef = useRef("edit-list-inputs");
         if (new Set(this.props.options).size !== this.props.options.length) {
-            throw new Error("EditListPopup options must be unique.");
+            throw new Error(_t("EditListPopup options must be unique."));
         }
     }
     _nextId() {

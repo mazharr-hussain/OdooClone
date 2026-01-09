@@ -6,7 +6,7 @@ import { createElement, append, createTextNode } from "@web/core/utils/xml";
 function ePOSPrint(children) {
     let ePOSLayout = getTemplate("pos_epson_printer.ePOSLayout");
     if (!ePOSLayout) {
-        throw new Error("'ePOSLayout' not loaded");
+        throw new Error(_t("'ePOSLayout' not loaded"));
     }
     ePOSLayout = ePOSLayout.cloneNode(true);
     const [eposPrintEl] = ePOSLayout.getElementsByTagName("epos-print");

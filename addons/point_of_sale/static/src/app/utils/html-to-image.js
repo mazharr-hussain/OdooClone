@@ -1,3 +1,4 @@
+import { _t } from "@web/core/l10n/translation";
 /** @odoo-module **/
 /* global process */
 
@@ -331,7 +332,7 @@ function makeDataUrl(content, mimeType) {
 async function fetchAsDataURL(url, init, process) {
     const res = await fetch(url, { ...init, mode: "no-cors" });
     if (res.status === 404) {
-        throw new Error(`Resource "${res.url}" not found`);
+        throw new Error(_t('Resource "%(url)s" not found', { url: res.url }));
     }
     const blob = await res.blob();
     return new Promise((resolve, reject) => {
@@ -869,7 +870,7 @@ function getWebFontRules(cssRules) {
 }
 async function parseWebFontRules(node, options) {
     if (node.ownerDocument == null) {
-        throw new Error("Provided element is not within a Document");
+        throw new Error(_t("Provided element is not within a Document"));
     }
     const styleSheets = toArray(node.ownerDocument.styleSheets);
     const cssRules = await getCSSRules(styleSheets, options);

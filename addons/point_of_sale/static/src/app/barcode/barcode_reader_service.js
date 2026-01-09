@@ -59,7 +59,7 @@ export class BarcodeReader {
                 Array.isArray(parseBarcode) &&
                 !parseBarcode.some((element) => element.type === "product")
             ) {
-                throw new GS1BarcodeError("The GS1 barcode must contain a product.");
+                throw new GS1BarcodeError(_t("The GS1 barcode must contain a product."));
             }
         } catch (error) {
             if (this.fallbackParser && error instanceof GS1BarcodeError) {

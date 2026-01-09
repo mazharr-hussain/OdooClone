@@ -385,7 +385,7 @@ export class PosOrder extends Base {
 
     assert_editable() {
         if (this.finalized) {
-            throw new Error("Finalized Order cannot be modified");
+            throw new Error(_t("Finalized Order cannot be modified"));
         }
         return true;
     }
