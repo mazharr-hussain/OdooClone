@@ -8,7 +8,6 @@ declare module "models" {
         askLeaveConfirmation: (body: string) => Promise<void>;
         autoOpenChatWindowOnNewMessage: Readonly<boolean>;
         discussAppAsThread: DiscussApp;
-        inChathubOnNewMessage: Readonly<boolean>;
         setActiveURL: () => void;
         setAsDiscussThread: (pushState: boolean) => void;
     }
