@@ -18,6 +18,7 @@ import { CompositeAction } from "@html_builder/core/composite_action_plugin";
  * @typedef { Object } CustomizeWebsiteShared
  * @property { CustomizeWebsitePlugin['customizeWebsiteColors'] } customizeWebsiteColors
  * @property { CustomizeWebsitePlugin['customizeWebsiteVariables'] } customizeWebsiteVariables
+ * @property { CustomizeWebsitePlugin['normalizeCssImageValue'] } normalizeCssImageValue
  * @property { CustomizeWebsitePlugin['loadTemplateKey'] } loadTemplateKey
  * @property { CustomizeWebsitePlugin['makeSCSSCusto'] } makeSCSSCusto
  * @property { CustomizeWebsitePlugin['toggleTemplate'] } toggleTemplate
@@ -41,6 +42,7 @@ export class CustomizeWebsitePlugin extends Plugin {
     static shared = [
         "customizeWebsiteColors",
         "customizeWebsiteVariables",
+        "normalizeCssImageValue",
         "loadTemplateKey",
         "makeSCSSCusto",
         "toggleTemplate",
@@ -78,7 +80,28 @@ export class CustomizeWebsitePlugin extends Plugin {
             }
         }),
         save_handlers: this.onSave.bind(this),
+        before_save_handlers: this.normalizeBodyBackgroundImage.bind(this),
     };
+
+    async normalizeBodyBackgroundImage() {
+        const bodyImage = this.getWebsiteVariableValue("body-image");
+        const normalized = this.normalizeCssImageValue(bodyImage);
+        if (!normalized) {
+            return;
+        }
+        const imageData = normalized[0];
+        if (imageData) {
+            const attachment = await rpc("/html_editor/attachment/add_data", {
+                name: null,
+                data: imageData,
+                is_image: true,
+            });
+            await this.customizeWebsiteVariables({
+                "body-image-type": "'image'",
+                "body-image": `'${attachment?.image_src}'`,
+            });
+        }
+    }
 
     async onSave() {
         if (this.viewsToEnableOnSave.size || this.viewsToDisableOnSave.size) {
@@ -161,6 +184,24 @@ export class CustomizeWebsitePlugin extends Plugin {
         if (reloadBundles) {
             await this.reloadBundles();
         }
+    }
+    normalizeCssImageValue(value) {
+        if (!value) {
+            return;
+        }
+        let normalizedSrc = value;
+        if (normalizedSrc.startsWith("'") && normalizedSrc.endsWith("'")) {
+            normalizedSrc = normalizedSrc.substring(1, normalizedSrc.length - 1);
+        }
+        if (!normalizedSrc.startsWith("data:image/")) {
+            return;
+        }
+        const [header, imageData] = normalizedSrc.split("base64,");
+        if (!imageData) {
+            return;
+        }
+        const mimetype = header?.split(":")[1]?.split(";")[0];
+        return { mimetype, imageData };
     }
     debouncedSCSSVariablesCusto = debounce(async (nullValue) => {
         const variables = this.variablesToCustomize;
@@ -504,9 +545,35 @@ export class CustomizeBodyBgTypeAction extends BuilderAction {
                 "body-image": "",
             });
         } else {
-            const imageEl = historyImageSrc || (await getAction("replaceBgImage").load({ el }));
-            if (imageEl) {
-                imageSrc = imageEl.src;
+            if (historyImageSrc) {
+                imageSrc = historyImageSrc;
+            } else {
+                const imageEl = await getAction("replaceBgImage").load({ el });
+                const imageOriginalId = imageEl?.dataset?.originalId || null;
+                const normalized = this.dependencies.customizeWebsite.normalizeCssImageValue(
+                    imageEl?.src
+                );
+                if (normalized) {
+                    const { imageData, mimetype } = normalized;
+                    if (imageOriginalId) {
+                        imageSrc = await rpc(
+                            `/html_editor/modify_image/${encodeURIComponent(imageOriginalId)}`,
+                            {
+                                data: imageData,
+                                mimetype,
+                            }
+                        );
+                    } else {
+                        const attachment = await rpc("/html_editor/attachment/add_data", {
+                            name: null,
+                            data: imageData,
+                            is_image: true,
+                        });
+                        imageSrc = attachment?.image_src;
+                    }
+                }
+            }
+            if (imageSrc) {
                 await this.dependencies.customizeWebsite.customizeWebsiteVariables({
                     "body-image-type": `'${value}'`,
                     "body-image": `'${imageSrc}'`,
