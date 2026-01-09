@@ -87,13 +87,18 @@
                 role="alert"
             >
                 <t t-out="tx_sudo._get_transaction_status_message(order=order)"/>
-                <div t-if="tx_sudo.provider_code == 'custom' and tx_sudo.provider_id.sudo().qr_code">
-                    <t t-set="qr_code" t-value="tx_sudo.company_id.partner_id.bank_ids[:1].build_qr_code_base64(order.amount_total,tx_sudo.reference, None, tx_sudo.currency_id, tx_sudo.partner_id)"/>
-                    <div class="mt-2" t-if="qr_code">
-                        <h3>Or scan me with your banking app.</h3>
-                        <img class="border border-dark rounded" t-att-src="qr_code"/>
+                <t t-if="tx_sudo.provider_code == 'custom'">
+                    <div id="order_reference" t-if="order.reference" class="mt-2">
+                        <b>Communication: </b><span t-out='order.reference'/>
                     </div>
-                </div>
+                    <div t-if="tx_sudo.provider_id.sudo().qr_code">
+                        <t t-set="qr_code" t-value="tx_sudo.company_id.partner_id.bank_ids[:1].build_qr_code_base64(order.amount_total,tx_sudo.reference, None, tx_sudo.currency_id, tx_sudo.partner_id)"/>
+                        <div class="mt-2" t-if="qr_code">
+                            <h3>Or scan me with your banking app.</h3>
+                            <img class="border border-dark rounded" t-att-src="qr_code"/>
+                        </div>
+                    </div>
+                </t>
             </div>
         </div>
     </template>
