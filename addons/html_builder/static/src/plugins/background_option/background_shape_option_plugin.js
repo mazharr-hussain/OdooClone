@@ -3,7 +3,7 @@ import { normalizeColor } from "@html_builder/utils/utils_css";
 import { Plugin } from "@html_editor/plugin";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
-import { pick } from "@web/core/utils/objects";
+import { deepMerge, pick } from "@web/core/utils/objects";
 import { backgroundShapesDefinition } from "./background_shapes_definition";
 import { ShapeSelector } from "@html_builder/plugins/shape/shape_selector";
 import { getDefaultColors } from "./background_shape_option";
@@ -29,6 +29,7 @@ export class BackgroundShapeOptionPlugin extends Plugin {
             SetBgAnimationSpeedAction,
             BackgroundShapeColorAction,
         },
+        background_shape_groups: backgroundShapesDefinition,
         background_shape_target_providers: withSequence(5, (editingElement) =>
             editingElement.querySelector(":scope > .o_we_bg_filter")
         ),
@@ -315,7 +316,14 @@ export class BackgroundShapeOptionPlugin extends Plugin {
         });
     }
     getBackgroundShapeGroups() {
-        return backgroundShapesDefinition;
+        if (!this.backgroundShapeGroups) {
+            let shapeGroups = {};
+            for (const group of this.getResource("background_shape_groups")) {
+                shapeGroups = deepMerge(shapeGroups, group);
+            }
+            this.backgroundShapeGroups = shapeGroups;
+        }
+        return this.backgroundShapeGroups;
     }
     getBackgroundShapes() {
         if (!this.backgroundShapesById) {

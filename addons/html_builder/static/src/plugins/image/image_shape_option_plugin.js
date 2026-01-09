@@ -19,8 +19,10 @@ import {
 import { _t } from "@web/core/l10n/translation";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { getMimetype } from "@html_editor/utils/image";
+import { deepMerge } from "@web/core/utils/objects";
 
 /**
+ * @typedef {Object} image_shape_groups
  * @typedef {((dataset: DOMStringMap) => string)[]} default_shape_handlers
  * @typedef {((
  *     svg: SVGElement,
@@ -70,6 +72,7 @@ export class ImageShapeOptionPlugin extends Plugin {
             SetImageShapeSpeedAction,
             ToggleImageShapeRatioAction,
         },
+        image_shape_groups: imageShapeDefinitions,
         process_image_warmup_handlers: this.processImageWarmup.bind(this),
         process_image_post_handlers: this.processImagePost.bind(this),
         hover_effect_allowed_predicates: (el) => this.canHaveHoverEffect(el),
@@ -395,7 +398,14 @@ export class ImageShapeOptionPlugin extends Plugin {
         return this.imageShapes[shape].togglableRatio;
     }
     getImageShapeGroups() {
-        return imageShapeDefinitions;
+        if (!this.imageShapeGroups) {
+            let shapeGroups = {};
+            for (const group of this.getResource("image_shape_groups")) {
+                shapeGroups = deepMerge(shapeGroups, group);
+            }
+            this.imageShapeGroups = shapeGroups;
+        }
+        return this.imageShapeGroups;
     }
     makeImageShapes() {
         const entries = Object.values(this.getImageShapeGroups())
