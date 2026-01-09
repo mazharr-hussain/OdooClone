@@ -4,6 +4,7 @@ import re
 from stdnum.eu.vat import check_vies
 
 from odoo import api, fields, models, _
+from odoo.tools import convert
 
 _logger = logging.getLogger(__name__)
 
@@ -188,6 +189,7 @@ class ResPartner(models.Model):
         }, timeout=timeout)
         return self._process_enriched_response(response, error)
 
+    # TODO remove in master
     def iap_partner_autocomplete_add_tags(self, unspsc_codes):
         """Called by JS to create the activity tags from the UNSPSC codes"""
         self.ensure_one()
@@ -222,3 +224,33 @@ class ResPartner(models.Model):
                 node.attrib['widget'] = 'field_partner_autocomplete'
 
         return arch, view
+
+    def enrich_company_message_post(self, data):
+        """
+         Post a chatter note containing company enrichment data received from IAP
+        """
+        company = {
+            'phone': self.phone,
+            'name': self.name,
+            'email': self.email,
+            'company_type': data.get('entity_type', ''),
+            'vat': self.vat or self.company_registry,
+            'website': self.website,
+            'logo': self.image_1920,
+            'street': self.street,
+            'street2': self.street2,
+            'zip_code': self.zip,
+            'city': self.city,
+            'country': self.country_id.name,
+            'state': self.state_id.code,
+            'tags': data.get('unspsc_codes', ''),
+        }
+        # this ensure that if user has not upgraded , by convert util will register enrich_company_by_dnb template in ir_ui_view
+        template = self.env.ref('iap_mail.enrich_company_by_dnb', raise_if_not_found=False)
+        if not template:
+            convert.convert_file(self.env, 'iap_mail', 'data/mail_templates.xml', None, mode='init')
+        self.message_post_with_source(
+                'iap_mail.enrich_company_by_dnb',
+                render_values=company,
+                subtype_xmlid='mail.mt_note',
+            )

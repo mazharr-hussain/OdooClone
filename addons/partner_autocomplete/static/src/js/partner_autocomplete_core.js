@@ -94,13 +94,15 @@ export function usePartnerAutocomplete() {
     function getCreateData(company, fieldsToKeep) {
         return enrichCompany(company).then((companyData) => {
             // Fetch additional company info via Autocomplete Enrichment API
-
+            let is_enrich_accessible = true;
             if (companyData.error) {
                 if (companyData.error_message === 'Insufficient Credit') {
                     notifyNoCredits();
+                    is_enrich_accessible = false;
                 }
                 else if (companyData.error_message === 'No Account Token') {
                     notifyAccountToken();
+                    is_enrich_accessible = false;
                 }
                 else {
                     notification.add(companyData.error_message);
@@ -113,6 +115,7 @@ export function usePartnerAutocomplete() {
             return {
                 company: companyData,
                 logo: companyData.logo || false,
+                is_enrich_accessible,
             };
         })
     }
