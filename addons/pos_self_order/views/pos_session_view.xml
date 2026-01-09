@@ -5,9 +5,9 @@
         <field name="model">pos.session</field>
         <field name="inherit_id" ref="point_of_sale.view_pos_session_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//button[@name='open_frontend_cb']" position="attributes">
+            <widget name="pos_open_ui_button" position="attributes">
                 <attribute name="invisible">rescue or state not in ['opening_control', 'opened'] or config_id.self_ordering_mode == 'kiosk'</attribute>
-            </xpath>
+            </widget>
         </field>
     </record>
 </odoo>
