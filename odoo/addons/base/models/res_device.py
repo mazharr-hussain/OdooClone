@@ -77,6 +77,7 @@ class ResDeviceLog(models.Model):
                 last_activity=datetime.fromtimestamp(device['last_activity']),
                 revoked=False,
             ))
+            cr.commit()  # To ensure that the log is retained in the db even if an exception occurs
         _logger.info('User %d inserts device log (%s)', user_id, session_identifier)
 
     @api.autovacuum

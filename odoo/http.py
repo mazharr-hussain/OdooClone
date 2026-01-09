@@ -149,6 +149,7 @@ import tempfile
 import threading
 import time
 import traceback
+import uuid
 import warnings
 import weakref
 from abc import ABC, abstractmethod
@@ -263,6 +264,8 @@ def get_default_session():
         'uid': None,
         'session_token': None,
         '_devices': {},
+        '_device_sign': str(uuid.uuid4()),
+        '_device_fingerprint': None,
     }
 
 
@@ -1249,6 +1252,7 @@ class Session(collections.abc.MutableMapping):
             'last_activity': None,
             'country': geoip.country.name,
             'city': geoip.city.name,
+            'trusted': not self['_devices'],  # First device in a session is always trusted
         }
         self.is_dirty = True
         return new_device
@@ -1277,6 +1281,18 @@ class Session(collections.abc.MutableMapping):
         device['last_activity'] = now
         self.is_dirty = True
         return device
+
+    def update_device_fingerprint(self, request, fingerprint):
+        """
+        :return: ``True`` if the current device is trusted, ``False`` otherwise
+        """
+        device = self.get_device(request)
+        if device['trusted'] or not self.get('_device_fingerprint'):  # TODO (v20): remove backward compatibility
+            self['_device_fingerprint'] = fingerprint
+        elif consteq(self['_device_fingerprint'], fingerprint):
+            device['trusted'] = True
+            self.is_dirty = True
+        return device['trusted']
 
     def _delete_old_sessions(self):
         root.session_store.delete_old_sessions(self)
