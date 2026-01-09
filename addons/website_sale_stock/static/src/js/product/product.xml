@@ -10,6 +10,9 @@
         <QuantityButtons position="after">
             <t t-call="website_sale_stock.out_of_stock"/>
         </QuantityButtons>
+        <a name="sale_product_configurator_remove_button" position="attributes">
+            <attribute name="t-if" add="isOutOfStock()" separator=" &amp;&amp; "/>
+        </a>
         <button name="sale_product_configurator_add_button" position="attributes">
             <attribute name="t-if" add="!isOutOfStock()" separator=" &amp;&amp; "/>
         </button>

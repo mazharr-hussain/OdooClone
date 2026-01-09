@@ -28,8 +28,34 @@
     }
 }
 
-.product_name_description {
-    max-width: 8rem;
+[name="o_sale_product_configurator_name"] .h6 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+@include media-breakpoint-down(sm) {
+    .oe_striked_price {
+        margin-bottom: 0;
+    }
+
+    .o_sale_product_configurator_price, .product_name_description {
+        width: 100%;
+    }
+}
+
+@include media-breakpoint-between(sm, md) {
+   [name="sale_product_configurator_formatted_price"]:last-child:first-child {
+       margin-bottom: map-get($spacers, 2) !important;
+   }
+}
+
+.o_sale_product_configurator_description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
 }
 
 @include media-breakpoint-down(lg) {
