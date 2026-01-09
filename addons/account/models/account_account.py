@@ -21,7 +21,8 @@ class AccountAccount(models.Model):
     _name = 'account.account'
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _description = "Account"
-    _order = "code, placeholder_code"
+    _order = "hierarchy_code"
+    _parent_store = True
     _check_company_auto = True
     _check_company_domain = models.check_companies_domain_parent_of
 
@@ -40,6 +41,12 @@ class AccountAccount(models.Model):
     code = fields.Char(string="Code", size=64, tracking=True, compute='_compute_code', inverse='_inverse_code', compute_sql='_compute_sql_code', compute_sudo=True)
     code_store = fields.Char(company_dependent=True)
     placeholder_code = fields.Char(string="Display code", compute='_compute_placeholder_code', search='_search_placeholder_code', compute_sql='_compute_sql_placeholder_code', compute_sudo=True)
+    hierarchy_code = fields.Char(
+        compute='_compute_hierarchy_code',
+        compute_sql='_compute_sql_hierarchy_code',
+        compute_sudo=True, recursive=True,
+        help="used to sort accounts by their code while respecting their hierarchy",
+    )
     active = fields.Boolean(default=True, tracking=True)
     used = fields.Boolean(compute='_compute_used', compute_sql='_compute_sql_used', compute_sudo=True)
     account_type = fields.Selection(
@@ -112,9 +119,17 @@ class AccountAccount(models.Model):
         ondelete='restrict',
         tracking=True,
     )
-    group_id = fields.Many2one('account.group', compute='_compute_account_group',
-                               help="Account prefixes can determine account groups.")
     root_id = fields.Many2one('account.root', compute='_compute_account_root', search='_search_account_root', compute_sql='_compute_sql_account_root', compute_sudo=True)
+    parent_id = fields.Many2one(
+        comodel_name='account.account',
+        string="Parent Account",
+        domain="[('internal_group', '=', internal_group), '!', ('id', 'child_of', id)]",
+        index=True,
+        ondelete='set null',
+        context={'active_test': False},
+        check_company=True,
+    )
+    parent_path = fields.Char(index=True)
     opening_debit = fields.Monetary(string="Opening Debit", compute='_compute_opening_debit_credit', inverse='_set_opening_debit', currency_field='company_currency_id')
     opening_credit = fields.Monetary(string="Opening Credit", compute='_compute_opening_debit_credit', inverse='_set_opening_credit', currency_field='company_currency_id')
     opening_balance = fields.Monetary(string="Opening Balance", compute='_compute_opening_debit_credit', inverse='_set_opening_balance', currency_field='company_currency_id')
@@ -390,6 +405,42 @@ class AccountAccount(models.Model):
         return [('id', 'in', query)]
 
     @api.depends_context('company')
+    @api.depends('code', 'parent_id.hierarchy_code')
+    def _compute_hierarchy_code(self):
+        for record in self:
+            record.hierarchy_code = record.code
+            if record.parent_id:
+                record.hierarchy_code = "%s.%s" % (record.parent_id.hierarchy_code, record.hierarchy_code)
+
+    def _compute_sql_hierarchy_code(self, table):
+        query = table._query
+        query.add_join(
+            'LEFT JOIN',
+            'hierarchy',
+            SQL(f"""(
+                      WITH account_code AS (
+                        SELECT %(id)s AS id,
+                               STRING_TO_ARRAY(RTRIM(%(parent_path)s, '/'), '/') AS parent_path,
+                               %(company_code_store)s AS code
+                          FROM {table._alias}
+                    )
+                    SELECT child.id AS id,
+                           STRING_AGG(parent.code, '.' ORDER BY ord) AS code_path
+                      FROM account_code child
+        CROSS JOIN LATERAL UNNEST(child.parent_path) WITH ORDINALITY AS t(id, ord)
+                      JOIN account_code parent ON parent.id = t.id::int
+                  GROUP BY child.id
+                )""",
+                id=table.id,
+                parent_path=table.parent_path,
+                company_code_store=table._with_model(self.with_company(self.env.company.root_id).sudo()).code_store,
+            ),
+            SQL('hierarchy.id = %(account_id)s', account_id=table.id),
+        )
+        hierarchy = TableSQL('hierarchy', None, query)
+        return SQL('%(code_path)s', code_path=hierarchy.code_path)
+
+    @api.depends_context('company')
     @api.depends('code')
     def _compute_account_root(self):
         for record in self:
@@ -426,38 +477,6 @@ class AccountAccount(models.Model):
             (root := self.env['account.root']._from_account_code(code)).id: {'id': root.id, 'display_name': root.display_name}
             for code, in placeholder_codes if code
         }
-
-    @api.depends_context('company')
-    @api.depends('code')
-    def _compute_account_group(self):
-        accounts_with_code = self.filtered(lambda a: a.code)
-
-        (self - accounts_with_code).group_id = False
-
-        if not accounts_with_code:
-            return
-
-        codes = accounts_with_code.mapped('code')
-        account_code_values = SQL(','.join(['(%s)'] * len(codes)), *codes)
-        results = self.env.execute_query(SQL(
-            """
-                 SELECT DISTINCT ON (account_code.code)
-                        account_code.code,
-                        agroup.id AS group_id
-                   FROM (VALUES %(account_code_values)s) AS account_code (code)
-              LEFT JOIN account_group agroup
-                     ON agroup.code_prefix_start <= LEFT(account_code.code, char_length(agroup.code_prefix_start))
-                        AND agroup.code_prefix_end >= LEFT(account_code.code, char_length(agroup.code_prefix_end))
-                        AND agroup.company_id = %(root_company_id)s
-               ORDER BY account_code.code, char_length(agroup.code_prefix_start) DESC, agroup.id
-            """,
-            account_code_values=account_code_values,
-            root_company_id=self.env.company.root_id.id,
-        ))
-        group_by_code = dict(results)
-
-        for account in accounts_with_code:
-            account.group_id = group_by_code[account.code]
 
     def _compute_used(self):
         domain = Domain('id', 'in', self.ids) & Domain('used', '=', True)
@@ -1504,150 +1523,3 @@ class AccountAccount(models.Model):
         new_accounts._message_log_batch(bodies={a.id: msg_body for a in new_accounts})
 
         return new_accounts
-
-
-class AccountGroup(models.Model):
-    _name = 'account.group'
-    _description = 'Account Group'
-    _order = 'code_prefix_start'
-    _check_company_auto = True
-    _check_company_domain = models.check_company_domain_parent_of
-
-    parent_id = fields.Many2one('account.group', index=True, ondelete='cascade', readonly=True, check_company=True)
-    name = fields.Char(required=True, translate=True)
-    code_prefix_start = fields.Char(compute='_compute_code_prefix_start', readonly=False, store=True, precompute=True)
-    code_prefix_end = fields.Char(compute='_compute_code_prefix_end', readonly=False, store=True, precompute=True)
-    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company.root_id)
-
-    _check_length_prefix = models.Constraint(
-        "CHECK(char_length(COALESCE(code_prefix_start, '')) = char_length(COALESCE(code_prefix_end, '')))",
-        'The length of the starting and the ending code prefix must be the same',
-    )
-
-    @api.depends('code_prefix_start')
-    def _compute_code_prefix_end(self):
-        for group in self:
-            if not group.code_prefix_end or (group.code_prefix_start and group.code_prefix_end < group.code_prefix_start):
-                group.code_prefix_end = group.code_prefix_start
-
-    @api.depends('code_prefix_end')
-    def _compute_code_prefix_start(self):
-        for group in self:
-            if not group.code_prefix_start or (group.code_prefix_end and group.code_prefix_start > group.code_prefix_end):
-                group.code_prefix_start = group.code_prefix_end
-
-    @api.depends('code_prefix_start', 'code_prefix_end')
-    def _compute_display_name(self):
-        for group in self:
-            prefix = group.code_prefix_start and str(group.code_prefix_start)
-            if prefix and group.code_prefix_end != group.code_prefix_start:
-                prefix += '-' + str(group.code_prefix_end)
-            group.display_name = ' '.join(filter(None, [prefix, group.name]))
-
-    @api.model
-    def _search_display_name(self, operator, value):
-        if operator in Domain.NEGATIVE_OPERATORS:
-            return NotImplemented
-        if operator == 'in':
-            return [
-                '|',
-                ('code', 'in', [(name or '').split(' ')[0] for name in value]),
-                ('name', 'in', value),
-            ]
-        if operator == 'ilike' and isinstance(value, str):
-            return ['|', ('code_prefix_start', '=ilike', value + '%'), ('name', operator, value)]
-        return [('name', operator, value)]
-
-    @api.constrains('code_prefix_start', 'code_prefix_end')
-    def _constraint_prefix_overlap(self):
-        self.flush_model()
-        query = """
-            SELECT other.id FROM account_group this
-            JOIN account_group other
-              ON char_length(other.code_prefix_start) = char_length(this.code_prefix_start)
-             AND other.id != this.id
-             AND other.company_id = this.company_id
-             AND (
-                other.code_prefix_start <= this.code_prefix_start AND this.code_prefix_start <= other.code_prefix_end
-                OR
-                other.code_prefix_start >= this.code_prefix_start AND this.code_prefix_end >= other.code_prefix_start
-            )
-            WHERE this.id IN %(ids)s
-        """
-        self.env.cr.execute(query, {'ids': tuple(self.ids)})
-        res = self.env.cr.fetchall()
-        if res:
-            raise ValidationError(_('Account Groups with the same granularity can\'t overlap'))
-
-    def _sanitize_vals(self, vals):
-        if vals.get('code_prefix_start') and 'code_prefix_end' in vals and not vals['code_prefix_end']:
-            del vals['code_prefix_end']
-        if vals.get('code_prefix_end') and 'code_prefix_start' in vals and not vals['code_prefix_start']:
-            del vals['code_prefix_start']
-        return vals
-
-    @api.constrains('parent_id')
-    def _check_parent_not_circular(self):
-        if self._has_cycle():
-            raise ValidationError(_("You cannot create recursive groups."))
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        groups = super().create([self._sanitize_vals(vals) for vals in vals_list])
-        groups._adapt_parent_account_group()
-        return groups
-
-    def write(self, vals):
-        res = super(AccountGroup, self).write(self._sanitize_vals(vals))
-        if 'code_prefix_start' in vals or 'code_prefix_end' in vals:
-            self._adapt_parent_account_group()
-        return res
-
-    def unlink(self):
-        for record in self:
-            children_ids = self.env['account.group'].search([('parent_id', '=', record.id)])
-            children_ids.write({'parent_id': record.parent_id.id})
-        return super().unlink()
-
-    def _adapt_parent_account_group(self, company=None):
-        """Ensure consistency of the hierarchy of account groups.
-
-        Find and set the most specific parent for each group.
-        The most specific is the one with the longest prefixes and with the starting
-        prefix being smaller than the child prefixes and the ending prefix being greater.
-        """
-        if self.env.context.get('delay_account_group_sync'):
-            return
-
-        company_ids = company.ids if company else self.company_id.ids
-        if not company_ids:
-            return
-
-        self.flush_model()
-        query = SQL("""
-            WITH relation AS MATERIALIZED (
-                SELECT DISTINCT ON (child.id)
-                       child.id AS child_id,
-                       parent.id AS parent_id
-                  FROM account_group parent
-            RIGHT JOIN account_group child
-                    ON char_length(parent.code_prefix_start) < char_length(child.code_prefix_start)
-                   AND parent.code_prefix_start <= LEFT(child.code_prefix_start, char_length(parent.code_prefix_start))
-                   AND parent.code_prefix_end >= LEFT(child.code_prefix_end, char_length(parent.code_prefix_end))
-                   AND parent.id != child.id
-                   AND parent.company_id = child.company_id
-                 WHERE child.company_id IN %s
-              ORDER BY child.id, char_length(parent.code_prefix_start) DESC
-            )
-            UPDATE account_group child
-               SET parent_id = relation.parent_id
-              FROM relation
-             WHERE child.id = relation.child_id
-               AND child.parent_id IS DISTINCT FROM relation.parent_id
-         RETURNING child.id
-        """, tuple(company_ids))
-        self.env.cr.execute(query)
-
-        updated_rows = self.env.cr.fetchall()
-        if updated_rows:
-            self.invalidate_model(['parent_id'])

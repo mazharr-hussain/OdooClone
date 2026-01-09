@@ -20,7 +20,6 @@ from odoo.tools.translate import _, code_translations, TranslationImporter
 _logger = logging.getLogger(__name__)
 
 TEMPLATE_MODELS = (
-    'account.group',
     'account.account',
     'account.fiscal.position',
     'account.tax.group',
@@ -247,10 +246,6 @@ class AccountChartTemplate(models.AbstractModel):
         self._post_load_data(template_code, company, template_data)
         self._load_translations(companies=company)
 
-        # Manual sync because disable above (delay_account_group_sync)
-        AccountGroup = self.env['account.group'].with_context(delay_account_group_sync=False)
-        AccountGroup._adapt_parent_account_group(company=company)
-
         # Install the demo data when the first localization is instanciated on the company
         if install_demo and not reload_template:
             try:
@@ -319,10 +314,6 @@ class AccountChartTemplate(models.AbstractModel):
                         'record': journal,
                         'noupdate': True,
                     }])
-
-        account_group_count = self.env['account.group'].search_count([])
-        if account_group_count:
-            data.pop('account.group', None)
 
         current_taxes = self.env['account.tax'].with_context(active_test=False).search([
             *self.env['account.tax']._check_company_domain(company),
@@ -1157,10 +1148,6 @@ class AccountChartTemplate(models.AbstractModel):
     @template(model='account.account')
     def _get_account_account(self, template_code):
         return self._parse_csv(template_code, 'account.account')
-
-    @template(model='account.group')
-    def _get_account_group(self, template_code):
-        return self._parse_csv(template_code, 'account.group')
 
     @template(model='account.tax.group')
     def _get_account_tax_group(self, template_code):
