@@ -1,5 +1,6 @@
 import odoo.tests
 from odoo.addons.pos_self_order.tests.self_order_common_test import SelfOrderCommonTest
+from freezegun import freeze_time
 
 
 @odoo.tests.tagged('post_install', '-at_install')
@@ -89,6 +90,7 @@ class TestSelfOrderPreset(SelfOrderCommonTest):
         self.assertEqual(last_order.floating_order_name, 'Dr Dre')
         self.assertNotEqual(last_order.preset_time, False)
 
+    @freeze_time('2025-10-05 02:00:00')
     def test_slot_limit_orders(self):
         """
         Tests that when a slot reached it's limit capacity, it is not shown
