@@ -17,7 +17,6 @@ import { Transition } from "@web/core/transition";
 import { Breadcrumbs } from "../breadcrumbs/breadcrumbs";
 
 import { Component, useState, onMounted, useRef, useEffect } from "@odoo/owl";
-import { useOfflineStatus } from "@web/core/offline/offline_service";
 
 const STICKY_CLASS = "o_mobile_sticky";
 
@@ -111,8 +110,7 @@ export class ControlPanel extends Component {
 
     setup() {
         this.actionService = useService("action");
-        this.offline = useService("offline");
-        this.offlineStatus = useOfflineStatus();
+        this.offlineService = useService("offline");
         this.pagerProps = this.env.config.pagerProps
             ? useState(this.env.config.pagerProps)
             : undefined;
@@ -411,8 +409,8 @@ export class ControlPanel extends Component {
 
     isViewAvailable(view) {
         return (
-            !this.offlineStatus.offline ||
-            this.offline.isAvailableOffline(this.env.config.actionId, view.type)
+            !this.offlineService.offline ||
+            this.offlineService.isAvailableOffline(this.env.config.actionId, view.type)
         );
     }
 

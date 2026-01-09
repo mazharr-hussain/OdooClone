@@ -34,7 +34,7 @@ commandProviderRegistry.add("menu", {
         const menuService = env.services.menu;
         let { apps, menuItems } = computeAppsAndMenuItems(menuService.getMenuAsTree("root"));
         function isAvailable(menu) {
-            return env.services.offline.status.offline && !menuService.isAvailableOffline(menu.id);
+            return env.services.offline.offline && !menuService.isAvailableOffline(menu.id);
         }
         if (options.searchValue !== "") {
             apps = fuzzyLookup(options.searchValue, apps, (menu) => menu.label);

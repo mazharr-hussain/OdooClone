@@ -281,7 +281,7 @@ test(`[Offline] form switches to readonly in offline mode`, async () => {
     expect(`.o_field_float[name="float_field"] input`).toHaveCount(1);
     expect(`.o_field_x2many_list_row_add`).toHaveCount(1);
 
-    getService("offline").setOfflineStatus(true);
+    getService("offline").offline = true;
     await animationFrame();
     expect(`.o_field_char[name="foo"] input`).toHaveCount(0);
     expect(`.o_field_boolean[name="bar"] .o-checkbox input`).toHaveAttribute("disabled");
@@ -289,7 +289,7 @@ test(`[Offline] form switches to readonly in offline mode`, async () => {
     expect(`.o_field_float[name="float_field"] input`).toHaveCount(0);
     expect(`.o_field_x2many_list_row_add`).toHaveCount(0);
 
-    getService("offline").setOfflineStatus(false);
+    getService("offline").offline = false;
     await animationFrame();
     expect(`.o_field_char[name="foo"] input`).toHaveCount(1);
     expect(`.o_field_boolean[name="bar"] .o-checkbox input`).not.toHaveAttribute("disabled");
@@ -340,11 +340,11 @@ test(`[Offline] save a form view offline (click save icon)`, async () => {
     await contains(".o_form_button_save").click();
     expect(".o_form_renderer").toHaveClass("o_form_readonly");
     expect(".o_field_widget[name=foo]").toHaveText("new foo");
-    expect(getService("offline").status.offline).toBe(true);
+    expect(getService("offline").offline).toBe(true);
     expect.verifySteps(["web_save"]);
 
     offline = false;
-    getService("offline").setOfflineStatus(false);
+    getService("offline").offline = false;
     await animationFrame();
     expect(".o_form_renderer").toHaveClass("o_form_editable");
     await contains(".o_form_button_save").click();
@@ -398,11 +398,11 @@ test(`[Offline] save a form view offline (autosave when leaving)`, async () => {
     await contains(".o_breadcrumb .o_back_button").click();
     expect(".o_form_renderer").toHaveClass("o_form_readonly");
     expect(".o_field_widget[name=foo]").toHaveText("new foo");
-    expect(getService("offline").status.offline).toBe(true);
+    expect(getService("offline").offline).toBe(true);
     expect.verifySteps(["web_save"]);
 
     offline = false;
-    getService("offline").setOfflineStatus(false);
+    getService("offline").offline = false;
     await animationFrame();
     expect(".o_form_renderer").toHaveClass("o_form_editable");
 

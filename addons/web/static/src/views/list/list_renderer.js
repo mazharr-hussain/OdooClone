@@ -47,7 +47,6 @@ import { ActionHelper } from "@web/views/action_helper";
 import { GroupConfigMenu } from "@web/views/view_components/group_config_menu";
 import { MultiCurrencyPopover } from "@web/views/view_components/multi_currency_popover";
 import { odoomark } from "@web/core/utils/html";
-import { useOfflineStatus } from "@web/core/offline/offline_service";
 
 /**
  * @typedef {import('@web/model/relational_model/dynamic_list').DynamicList} DynamicList
@@ -139,8 +138,7 @@ export class ListRenderer extends Component {
 
     setup() {
         this.uiService = useService("ui");
-        this.offline = useService("offline");
-        this.offlineStatus = useOfflineStatus();
+        this.offlineService = useService("offline");
         this.notificationService = useService("notification");
         this.orm = useService("orm");
         const key = this.createViewKey();
@@ -907,8 +905,8 @@ export class ListRenderer extends Component {
 
     isRecordAvailable(record) {
         return (
-            !this.offlineStatus.offline ||
-            this.offline.isAvailableOffline(this.env.config.actionId, "form", record.resId)
+            !this.offlineService.offline ||
+            this.offlineService.isAvailableOffline(this.env.config.actionId, "form", record.resId)
         );
     }
 

@@ -289,7 +289,7 @@ export class RelationalModel extends Model {
         }
         if (
             !this.isReady || // first load of the model
-            this.offline.status.offline || // use the cache if we are offline
+            this.offline.offline || // use the cache if we are offline
             // monorecord, loading a different id, or creating a new record (onchange)
             (config.isMonoRecord && (this.root.config.resId !== config.resId || !config.resId))
         ) {

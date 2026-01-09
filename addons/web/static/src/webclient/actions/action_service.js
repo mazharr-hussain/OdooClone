@@ -1241,7 +1241,7 @@ export function makeActionManager(env, router = _router) {
         if (env.isSmall) {
             view = _findView(views, view.multiRecord, action.mobile_view_mode) || view;
         }
-        if (env.services.offline.status.offline && !view.availableOffline) {
+        if (env.services.offline.offline && !view.availableOffline) {
             view = views.find((v) => v.availableOffline);
         }
 

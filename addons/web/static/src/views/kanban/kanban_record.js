@@ -20,7 +20,6 @@ import { KanbanCoverImageDialog } from "./kanban_cover_image_dialog";
 import { KanbanDropdownMenuWrapper } from "./kanban_dropdown_menu_wrapper";
 
 import { Component, onWillUpdateProps, useRef, useState } from "@odoo/owl";
-import { useOfflineStatus } from "@web/core/offline/offline_service";
 
 const { COLORS } = ColorList;
 
@@ -187,8 +186,7 @@ export class KanbanRecord extends Component {
         this.action = useService("action");
         this.dialog = useService("dialog");
         this.notification = useService("notification");
-        this.offlineStatus = useOfflineStatus();
-        this.offline = useService("offline");
+        this.offlineService = useService("offline");
 
         const { Compiler, archInfo } = this.props;
         const ViewCompiler = Compiler || KanbanCompiler;
@@ -271,8 +269,8 @@ export class KanbanRecord extends Component {
             classes.push("o_record_selected");
         }
         if (
-            this.offlineStatus.offline &&
-            !this.offline.isAvailableOffline(this.env.config.actionId, "form", record.resId)
+            this.offlineService.offline &&
+            !this.offlineService.isAvailableOffline(this.env.config.actionId, "form", record.resId)
         ) {
             classes.push("o_disabled_offline");
         }
