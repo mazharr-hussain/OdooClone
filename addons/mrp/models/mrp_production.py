@@ -764,9 +764,37 @@ class MrpProduction(models.Model):
             days_delay = production.bom_id.produce_delay
             date_finished = production.date_start + relativedelta(days=days_delay)
             if production._should_postpone_date_finished(date_finished):
-                workorder_expected_duration = sum(production.workorder_ids.mapped('duration_expected'))
-                date_finished = date_finished + relativedelta(minutes=workorder_expected_duration or 60)
+                date_finished = production._calculate_expected_finished_date(date_finished) or \
+                    (date_finished + relativedelta(minutes=sum(production.workorder_ids.mapped('duration_expected'))))
+                if date_finished == production.date_start:
+                    date_finished = date_finished + relativedelta(minutes=60)
             production.date_finished = date_finished
+
+    def _calculate_expected_finished_date(self, date_start):
+        """
+        Return the expected completion date of production based on workcenter availability.
+
+        If at least one workorder has an unavailable workcenter, returns False.
+
+        :param date_start: begin the computation at this datetime (datetime)
+        """
+        if not isinstance(date_start, datetime.datetime):
+            return False
+        if not self.workorder_ids:
+            return date_start
+        date_finished_per_workcenter = defaultdict(lambda: date_start)
+
+        for wo in self.workorder_ids:
+            wo_optimal_date_start = date_finished_per_workcenter[wo.workcenter_id.id]
+
+            from_date = False
+            if wo.workcenter_id and wo.workcenter_id.resource_calendar_id:
+                from_date, to_date = wo.workcenter_id._get_first_available_slot(wo_optimal_date_start, wo.duration_expected)
+            if not (from_date and isinstance(to_date, datetime.datetime)):
+                return False
+
+            date_finished_per_workcenter[wo.workcenter_id.id] = to_date
+        return max(date_finished_per_workcenter.values())
 
     @api.depends('company_id', 'bom_id', 'product_id', 'product_qty', 'product_uom_id', 'location_src_id', 'never_product_template_attribute_value_ids')
     def _compute_move_raw_ids(self):
