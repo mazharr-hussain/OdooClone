@@ -94,25 +94,12 @@ export const offlineService = {
          * @param {number} actionId
          * @param {"kanban"|"list"|"form"} viewType
          * @param {Object} params
-         * @param {Object} [params.facets] the facets representing the current query, when
-         *  viewType is "kanban" or "list"
-         * @param {Object} [params.query] the current query, when viewType is "kanban" or "list"
          * @param {number} [params.resId] the record id, when viewType is "form"
          */
-        async function setAvailableOffline(actionId, viewType, { facets, query, resId }) {
+        async function setAvailableOffline(actionId, viewType, { resId }) {
             if (!status.offline) {
                 const key = JSON.stringify({ action: actionId, viewType, resId });
-                let value = await offlineDB.read(visitedTable, key);
-                if (!value) {
-                    value = viewType === "form" ? true : {};
-                }
-                if (viewType !== "form") {
-                    const id = JSON.stringify(query);
-                    const count = value[id]?.count || 0;
-                    delete value[id];
-                    value[id] = { count: count + 1, facets };
-                }
-                offlineDB.write(visitedTable, key, value);
+                offlineDB.write(visitedTable, key, true);
             }
         }
 
