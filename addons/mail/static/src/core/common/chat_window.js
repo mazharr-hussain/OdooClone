@@ -48,8 +48,11 @@ export class ChatWindow extends Component {
         this.state = useState({
             actionsMenuOpened: false,
             jumpThreadPresent: 0,
+            editingDescription: false,
+            editingDescriptionText: "",
             editingGuestName: false,
             editingName: false,
+            showDescriptionDialog: false,
         });
         this.ui = useService("ui");
         this.contentRef = useRef("content");
@@ -115,6 +118,10 @@ export class ChatWindow extends Component {
                     this.state.editingName = false;
                     return;
                 }
+                if (this.state.showDescriptionDialog) {
+                    this.closeDescriptionDialog();
+                    return;
+                }
                 this.close({ escape: true });
                 break;
             case "tab": {
@@ -130,7 +137,30 @@ export class ChatWindow extends Component {
                 this.store.env.services.command.openMainPalette({ searchValue: "@" });
                 ev.preventDefault();
                 break;
+            case "enter":
+                if (this.state.showDescriptionDialog && !this.state.editingDescription) {
+                    this.state.editingDescription = true;
+                    ev.stopPropagation();
+                }
         }
+    }
+
+    /** @param {KeyboardEvent} ev */
+    onKeydownDescriptionTextarea(ev) {
+        if (ev.key === "Enter") {
+            this.updateThreadDescription();
+        }
+        if (ev.key === "Escape") {
+            this.closeDescriptionDialog();
+            ev.stopPropagation();
+        }
+    }
+
+    onClickDescriptionDialogBackground() {
+        if (this.state.editingDescription) {
+            return;
+        }
+        this.closeDescriptionDialog();
     }
 
     onClickHeader(ev) {
@@ -158,6 +188,11 @@ export class ChatWindow extends Component {
         chatWindow.close(options);
     }
 
+    closeDescriptionDialog() {
+        this.state.showDescriptionDialog = false;
+        this.state.editingDescription = false;
+    }
+
     get actionsMenuTitleText() {
         return _t("Open Actions Menu");
     }
@@ -174,6 +209,28 @@ export class ChatWindow extends Component {
             await this.store.self_guest.updateGuestName(newName);
         }
         this.state.editingGuestName = false;
+    }
+
+    toggleShowDescriptionDialog() {
+        if (!this.state.showDescriptionDialog) {
+            this.state.showDescriptionDialog = true;
+            this.state.editingDescription = false;
+            this.state.editingDescriptionText = this.channel.description || "";
+        } else {
+            this.closeDescriptionDialog();
+        }
+    }
+
+    async updateThreadDescription() {
+        this.state.showDescriptionDialog = false;
+        this.state.editingDescription = false;
+        const newDescription = this.state.editingDescriptionText.trim();
+        if (!newDescription && !this.channel.description) {
+            return;
+        }
+        if (newDescription !== this.channel.description) {
+            await this.channel.notifyDescriptionToServer(newDescription);
+        }
     }
 
     async onActionsMenuStateChanged(isOpen) {

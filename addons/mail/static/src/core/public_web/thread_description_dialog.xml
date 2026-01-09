@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+
+<t t-name="mail.ThreadDescriptionDialog">
+    <Dialog size="'md'" title.translate="Description" contentClass="'o-mail-ThreadDescriptionDialog-content'" bodyClass="'px-4 pt-0 pb-3'">
+        <div class="d-flex flex-column">
+            <t t-if="state.editingDescription">
+                <textarea class="form-control me-1 mt-2 mb-2 mx-n1 px-2 py-1 w-100 bg-100 rounded" autofocus="true" row="3" placeholder="Add a description" t-model="state.editingDescriptionText" t-on-keydown="onKeydownDescriptionTextarea"/>
+                <button class="btn btn-secondary p-2" t-on-click.stop="() => this.updateThreadDescription()"><i class="fa fa-fw fa-save me-1"/><span>Save</span></button>
+            </t>
+            <t t-else="">
+                <span class="pt-2 pb-3" t-esc="props.thread.description or ''"/>
+                <button t-if="props.thread.is_editable" class="btn btn-secondary p-2" t-on-click.stop="() => this.startEdition()"><i class="fa fa-fw fa-pencil me-1"/><span>Edit</span></button>
+            </t>
+        </div>
+    </Dialog>
+</t>
+
+</templates>

@@ -13,6 +13,7 @@ import { formatLocalDateTime } from "@mail/utils/common/dates";
 import { _t } from "@web/core/l10n/translation";
 import { FileUploader } from "@web/views/fields/file_handler";
 import { useService } from "@web/core/utils/hooks";
+import { ThreadDescriptionDialog } from "./thread_description_dialog";
 
 export class DiscussContent extends Component {
     static components = {
@@ -31,6 +32,7 @@ export class DiscussContent extends Component {
         super.setup();
         this.store = useService("mail.store");
         this.ui = useService("ui");
+        this.dialog = useService("dialog");
         this.notification = useService("notification");
         this.threadActions = useThreadActions({ thread: () => this.thread });
         this.root = useRef("root");
@@ -92,6 +94,10 @@ export class DiscussContent extends Component {
             this.thread.is_editable &&
             ["channel", "group"].includes(this.thread.channel?.channel_type)
         );
+    }
+
+    onClickThreadDescription() {
+        this.dialog.add(ThreadDescriptionDialog, { thread: this.thread });
     }
 
     async onFileUploaded(file) {

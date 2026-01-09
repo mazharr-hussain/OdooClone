@@ -35,13 +35,16 @@
                         <t t-if="thread.channel?.allowDescription and (thread.is_editable or (!thread.is_editable and thread.description))">
                             <div class="flex-shrink-0 mx-1 py-2 border-start"/>
                             <t t-set="autogrowDescriptionPlaceholder">Add a description</t>
-                            <AutoresizeInput
-                                className="'o-mail-DiscussContent-threadDescription flex-shrink-1 small pt-1'"
-                                enabled="thread.is_editable"
-                                onValidate.bind="updateThreadDescription"
-                                placeholder="thread.is_editable ? autogrowDescriptionPlaceholder : ''"
-                                value="thread.description or ''"
-                            />
+                            <span class="o-mail-DiscussContent-threadDescriptionContainer position-relative" t-att-data-tooltip="thread.description ?? undefined" data-tooltip-position="top">
+                                <AutoresizeInput
+                                    className="'o-mail-DiscussContent-threadDescription flex-shrink-1 small pt-1'"
+                                    enabled="false"
+                                    onValidate.bind="updateThreadDescription"
+                                    placeholder="thread.is_editable ? autogrowDescriptionPlaceholder : ''"
+                                    value="thread.description or ''"
+                                />
+                                <span class="o-mail-DiscussContent-threadDescriptionToggler position-absolute w-100 h-100 top-0 start-0 z-2" t-att-class="{ 'cursor-pointer': thread.is_editable or thread.description }" t-on-click="() => this.onClickThreadDescription()"/>
+                            </span>
                         </t>
                     </div>
                     <div t-if="showsChatLocalDateTime" class="text-muted smaller ms-1" t-out="state.correspondentLocalDateTimeFormatted"/>

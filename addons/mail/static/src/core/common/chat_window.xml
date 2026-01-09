@@ -46,6 +46,7 @@
             <t t-else="">
                 <t t-call="mail.ChatWindow.headerContent"/>
             </t>
+            <i t-if="channel.allowDescription" class="o-mail-ChatWindow-descriptionButton fa fa-fw fa-info-circle smaller" t-att-class="{ 'opacity-25 opacity-100-hover': !this.state.showDescriptionDialog, 'opacity-100': state.showDescriptionDialog }" t-att-data-tooltip="channel.description" data-tooltip-delay="0" data-tooltip-position="top" t-on-click.stop="() => this.toggleShowDescriptionDialog()"/>
             <div t-if="channel.importantCounter > 0" class="o-mail-ChatWindow-counter mx-1 badge rounded-pill fw-bold o-discuss-badge shadow-sm" t-ref="needactionCounter">
                 <t t-out="channel.importantCounter"/>
             </div>
@@ -76,6 +77,24 @@
                     <t t-call="mail.ChatWindow.memberTyping"/>
                     <Composer composer="channel.composer" autofocus="isMobileOS ? undefined : props.chatWindow.autofocus" mode="'compact'" onPostCallback.bind="() => this.state.jumpThreadPresent++" dropzoneRef="contentRef" type="composerType" disabled="channel.composerDisabled"/>
                 </t>
+            </t>
+            <t t-if="state.showDescriptionDialog">
+                <div class="o-mail-ChatWindow-descriptionDialogBackground position-absolute w-100 h-100 d-flex justify-content-center align-items-center" t-on-click.stop="() => this.onClickDescriptionDialogBackground()">
+                    <div class="o-mail-ChatWindow-descriptionDialog rounded bg-view bg-opacity-100 p-3 m-3 d-flex flex-column position-relative" t-att-class="{ 'w-100': state.editingDescription }" t-on-click.stop="">
+                        <div class="d-flex align-items-center me-n2 mt-n2">
+                            <span class="text-muted small">Description:</span>
+                            <button class="ms-auto btn-close o-xsmaller p-1" t-on-click.stop="() => this.closeDescriptionDialog()"/>
+                        </div>
+                        <t t-if="state.editingDescription">
+                            <textarea class="form-control me-1 mt-2 mb-2 mx-n1 px-2 py-1 w-100 bg-100 rounded" autofocus="true" row="3" placeholder="Add a description" t-model="state.editingDescriptionText" t-on-keydown="onKeydownDescriptionTextarea"/>
+                            <button class="btn btn-secondary p-2" t-on-click.stop="() => this.updateThreadDescription()"><i class="fa fa-fw fa-save me-1"/><span>Save</span></button>
+                        </t>
+                        <t t-else="">
+                            <span class="pt-2 pb-3" t-esc="channel.description or ''"/>
+                            <button t-if="channel.is_editable" class="btn btn-secondary p-2" t-on-click.stop="() => this.state.editingDescription = true"><i class="fa fa-fw fa-pencil me-1"/><span>Edit</span></button>
+                        </t>
+                    </div>
+                </div>
             </t>
         </div>
     </div>

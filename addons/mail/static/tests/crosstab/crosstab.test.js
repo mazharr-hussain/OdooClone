@@ -62,14 +62,15 @@ test("Thread description update", async () => {
     const env2 = await start({ asTab: true });
     await openDiscuss(channelId, { target: env1 });
     await openDiscuss(channelId, { target: env2 });
-    await insertText(
-        `${env1.selector} .o-mail-DiscussContent-threadDescription`,
-        "The very best channel",
-        {
-            replace: true,
-        }
+    await click(
+        `${env1.selector} .o-mail-DiscussContent-threadDescriptionContainer .o-mail-DiscussContent-threadDescriptionToggler`
     );
-    triggerHotkey("Enter");
+    await click(`${env1.selector} .modal-body button:has(:text('Edit'))`);
+    await insertText(`${env1.selector} .modal-body textarea`, "The very best channel", {
+        replace: true,
+    });
+    await click(`${env1.selector} .modal-body button:has(:text('Save'))`);
+    await contains(`${env1.selector} .modal`, { count: 0 });
     await contains(
         `${env2.selector} .o-mail-DiscussContent-threadDescription[title='The very best channel']`
     );

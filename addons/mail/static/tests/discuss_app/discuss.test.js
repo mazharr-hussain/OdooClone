@@ -160,7 +160,7 @@ test("can active change thread from messaging menu", async () => {
 });
 
 test.tags("focus required");
-test("can change the thread description of #general", async () => {
+test("can change the thread description of #general (discuss app)", async () => {
     const pyEnv = await startServer();
     const channelId = pyEnv["discuss.channel"].create({
         name: "general",
@@ -174,13 +174,20 @@ test("can change the thread description of #general", async () => {
     await start();
     await openDiscuss(channelId);
     await contains(".o-mail-Composer-input:focus");
-    await contains("input.o-mail-DiscussContent-threadDescription:value(General announcements...)");
-    await insertText(
-        "input.o-mail-DiscussContent-threadDescription:enabled",
-        "I want a burger today!",
-        { replace: true }
+    await contains(
+        ".o-mail-DiscussContent-threadDescriptionContainer[data-tooltip='General announcements...'] input:value(General announcements...)"
     );
-    triggerHotkey("Enter");
+    await click(
+        ".o-mail-DiscussContent-threadDescriptionContainer .o-mail-DiscussContent-threadDescriptionToggler"
+    );
+    await contains(".modal");
+    await contains(".modal-title:text('Description')");
+    await contains(".modal-body:has(:text('General announcements...'))");
+    await click(".modal-body button:has(:text('Edit'))");
+    await contains(".modal-body textarea:value('General announcements...')");
+    await insertText(".modal-body textarea", "I want a burger today!", { replace: true });
+    await click(".modal-body button:has(:text('Save'))");
+    await contains(".modal", { count: 0 });
     await expect.waitForSteps(["/web/dataset/call_kw/discuss.channel/channel_change_description"]);
     await contains("input.o-mail-DiscussContent-threadDescription:value(I want a burger today!)");
 });
@@ -1889,13 +1896,16 @@ test("Do not trigger channel description server update when channel has no descr
         create_uid: serverState.userId,
         name: "General",
     });
-
     onRpc("discuss.channel", "channel_change_description", ({ method }) => expect.step(method));
-
     await start();
     await openDiscuss(channelId);
-    await insertText("input.o-mail-DiscussContent-threadDescription", "");
-    triggerHotkey("Enter");
+    await click(
+        ".o-mail-DiscussContent-threadDescriptionContainer .o-mail-DiscussContent-threadDescriptionToggler"
+    );
+    await click(".modal-body button:has(:text('Edit'))");
+    await insertText(".modal-body textarea", "", { replace: true });
+    await click(".modal-body button:has(:text('Save'))");
+    await contains(".modal", { count: 0 });
     await expect.waitForSteps([]);
 });
 
