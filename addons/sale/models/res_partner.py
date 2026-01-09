@@ -108,3 +108,28 @@ class ResPartner(models.Model):
                 fields.Date.context_today(self),
             )
             partner.commercial_partner_id.credit_to_invoice += credit_company_currency
+
+    def _get_order_fiscal_position_recompute_domain(self):
+        """Return a domain of sale orders for which we should recompute fiscal position after address update."""
+        commercial_partner_ids = self.sudo().mapped('commercial_partner_id').ids
+        return Domain([
+            ('state', '=', ['draft', 'sent']),
+            '|', ('partner_id', 'child_of', commercial_partner_ids),
+                 ('partner_shipping_id', 'in', commercial_partner_ids),
+        ])
+
+    def write(self, vals):
+        res = super().write(vals)
+        if {'country_id', 'vat', 'zip'} & vals.keys() and self:
+            # Recompute fiscal position for open website orders
+            order_fpos_recompute_domain = self._get_order_fiscal_position_recompute_domain()
+            if orders_sudo := self.env['sale.order'].sudo().search(order_fpos_recompute_domain):
+                orders_by_fpos = orders_sudo.grouped('fiscal_position_id')
+                self.env.add_to_compute(orders_sudo._fields['fiscal_position_id'], orders_sudo)
+                if fpos_changed := orders_sudo.filtered(
+                    lambda so: so not in orders_by_fpos.get(so.fiscal_position_id, []),
+                ):
+                    fpos_changed._recompute_taxes()
+                    # only recompute price for draft orders
+                    fpos_changed.filtered(lambda order: order.state == 'draft')._recompute_prices()
+        return res
