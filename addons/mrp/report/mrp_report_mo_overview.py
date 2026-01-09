@@ -72,10 +72,15 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
             'show_uom': self.env.user.has_group('uom.group_uom'),
         }
 
+    def _contextualized_production(self, production):
+        # Needed to fetch the right quantities for multi-warehouse
+        # warehouse_id for free_qty : _get_domain_locations
+        # warehouse for this report to handle also subcontracted productions (not linked to a warehouse)
+        return production.with_context(warehouse=production.warehouse_id, warehouse_id=production.warehouse_id.id)
+
     def _get_report_data(self, production_id):
         production = self.env['mrp.production'].browse(production_id)
-        # Necessary to fetch the right quantities for multi-warehouse
-        production = production.with_context(warehouse_id=production.warehouse_id.id)
+        production = self._contextualized_production(production)
 
         components = self._get_components_data(production, level=1, current_index='')
         operations = self._get_operations_data(production, level=1, current_index='')
@@ -562,8 +567,8 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
             'uom_precision': self._get_uom_precision(move_raw.product_uom.rounding),
             'quantity_free': product.uom_id._compute_quantity(max(product.free_qty, 0), move_raw.product_uom) if product.is_storable else False,
             'quantity_on_hand': product.uom_id._compute_quantity(product.qty_available, move_raw.product_uom) if product.is_storable else False,
-            'quantity_reserved': self._get_reserved_qty(move_raw, production.warehouse_id, replenish_data),
-            'receipt': self._check_planned_start(production.date_start, self._get_component_receipt(product, move_raw, production.warehouse_id, replenishments, replenish_data)),
+            'quantity_reserved': self._get_reserved_qty(move_raw, production.env.context.get('warehouse'), replenish_data),
+            'receipt': self._check_planned_start(production.date_start, self._get_component_receipt(product, move_raw, production.env.context.get('warehouse'), replenishments, replenish_data)),
             'unit_cost': self._get_unit_cost(move_raw),
             'mo_cost': mo_cost,
             'mo_cost_decorator': 'danger' if isinstance(bom_cost, bool) and not bom_cost and not self._is_production_started(production) else mo_cost_decorator,
@@ -623,11 +628,14 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
     def _get_replenishment_lines(self, production, move_raw, replenish_data, level, current_index):
         product = move_raw.product_id
         quantity = move_raw.product_uom_qty if move_raw.state != 'done' else move_raw.quantity
-        reserved_quantity = self._get_reserved_qty(move_raw, production.warehouse_id, replenish_data)
+        reserved_quantity = self._get_reserved_qty(move_raw, production.env.context.get('warehouse'), replenish_data)
         currency = (production.company_id or self.env.company).currency_id
         forecast = replenish_data['products'][product.id].get('forecast', [])
+        documents = production.env.context.get('documents') or []
+        documents.append((production._name, production.id))
         current_lines = filter(lambda line: line.get('document_in', False) and line.get('document_out', False)
-                               and line['document_out'].get('id', False) == production.id and not line.get('already_used'), forecast)
+                               and (line['document_out'].get('_name', False), line['document_out'].get('id', False)) in documents
+                               and not line.get('already_used'), forecast)
         total_ordered = 0
         replenishments = []
         for count, forecast_line in enumerate(current_lines):
@@ -661,6 +669,7 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
             }
             forecast_line['already_used'] = True
             if doc_in._name == 'mrp.production':
+                doc_in = self._contextualized_production(doc_in)
                 replenishment['components'] = self._get_components_data(doc_in, replenish_data, level + 2, replenishment_index)
                 replenishment['operations'] = self._get_operations_data(doc_in, level + 2, replenishment_index)
                 initial_mo_cost, initial_bom_cost, initial_real_cost = self._compute_cost_sums(replenishment['components'], replenishment['operations'])
@@ -830,7 +839,7 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
         products = production.move_raw_ids.product_id
         unknown_products = products.filtered(lambda product: product.id not in replenish_data.get('products', {}))
         if unknown_products:
-            warehouse = production.warehouse_id
+            warehouse = self.env['stock.warehouse'].browse(production.env.context.get('warehouse').id)
             wh_location_ids = self._get_warehouse_locations(warehouse, replenish_data)
             forecast_lines = self.env['stock.forecasted_product_product']._get_report_lines(False, unknown_products.ids, wh_location_ids, warehouse.lot_stock_id, read=False)
             forecast_lines = self._add_origins_to_forecast(forecast_lines)
@@ -879,7 +888,7 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
 
     def _get_resupply_rules(self, production, product, replenish_data):
         if not replenish_data['products'][product.id].get('resupply_rules'):
-            replenish_data['products'][product.id]['resupply_rules'] = product._get_rules_from_location(production.warehouse_id.lot_stock_id)
+            replenish_data['products'][product.id]['resupply_rules'] = product._get_rules_from_location(production.env.context.get('warehouse').lot_stock_id)
         return replenish_data['products'][product.id]['resupply_rules']
 
     def _add_origins_to_forecast(self, forecast_lines):
@@ -974,7 +983,7 @@ class ReportMrpReport_Mo_Overview(models.AbstractModel):
         manufacture_rules = [rule for rule in rules if rule.action == 'manufacture']
         if manufacture_rules:
             # Need to get rules from Production location to get delays before production
-            wh_manufacture_rules = product._get_rules_from_location(product.property_stock_production, route_ids=production.warehouse_id.route_ids)
+            wh_manufacture_rules = product._get_rules_from_location(product.property_stock_production, route_ids=production.env.context.get('warehouse').route_ids)
             wh_manufacture_rules -= rules
             rules_delay += sum(rule.delay for rule in wh_manufacture_rules)
             related_bom = self.env['mrp.bom']._bom_find(product)[product]
