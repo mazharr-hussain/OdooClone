@@ -28,6 +28,11 @@ export const calendarView = {
             archInfo,
         };
     },
+
+    setup() {
+        super.setup(...arguments);
+        console.log("pass inside the calendar controller.");
+    },
 };
 
 registry.category("views").add("calendar", calendarView);

@@ -370,8 +370,8 @@
                     </span>
                     <field name="stop" invisible="1"/>
                 </div>
-                <div class="d-flex pt-1 pb-2" colspan="2">
-                    <i class="fa fa-fw flex-shrink-0 fa-user mt-1 text-600 me-2" title="Participants"/>
+                <div class="d-flex align-items-center pt-1 pb-2" colspan="2">
+                    <i class="fa fa-fw flex-shrink-0 fa-user text-600 me-2" title="Participants"/>
                     <field name="partner_ids" nolabel="1"
                         widget="many2many_tags"
                         placeholder="Participants"

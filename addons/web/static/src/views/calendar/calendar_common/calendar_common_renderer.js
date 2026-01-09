@@ -72,6 +72,7 @@ export class CalendarCommonRenderer extends Component {
             "fullCalendar",
             this.props.isDisabled ? this.disabledOptions : this.interactiveOptions
         );
+//        console.log(this.fc)
         this.clickTimeoutId = null;
         this.popover = useCalendarPopover(this.constructor.components.Popover);
         this.timeFormat = is24HourFormat() ? "HH:mm" : "hh:mm a";
@@ -118,8 +119,6 @@ export class CalendarCommonRenderer extends Component {
             eventDragStart: this.onEventDragStart,
             eventDragStop: this.onEventDragStop,
             eventDrop: this.onEventDrop,
-            eventMouseEnter: this.onEventMouseEnter,
-            eventMouseLeave: this.onEventMouseLeave,
             eventClassNames: this.eventClassNames,
             eventDidMount: this.onEventDidMount,
             eventContent: this.onEventContent,
@@ -218,6 +217,7 @@ export class CalendarCommonRenderer extends Component {
     }
     highlightEvent(event, className) {
         for (const el of this.fc.api.el.querySelectorAll(this.computeEventSelector(event))) {
+//            console.log(el);
             el.classList.add(className);
         }
     }
@@ -252,6 +252,11 @@ export class CalendarCommonRenderer extends Component {
     }
 
     onClick(info) {
+        console.log("this is the info");
+        console.log(info);
+        console.log("this is the el");
+        console.log(info.el);
+//        this.setAboveOthers(info.el);
         this.openPopover(info.el, this.props.model.records[info.event.id]);
         this.highlightEvent(info.event, "o_cw_custom_highlight");
     }
@@ -298,6 +303,11 @@ export class CalendarCommonRenderer extends Component {
         }
         return true;
     }
+
+    isEventPlanned(event) {
+        return DateTime.now() < event.end;
+    }
+
     eventClassNames({ el, event }) {
         const classesToAdd = [];
         classesToAdd.push("o_event");
@@ -320,8 +330,8 @@ export class CalendarCommonRenderer extends Component {
             if (record.duration <= 0.25) {
                 classesToAdd.push("o_event_oneliner");
             }
-            if (DateTime.now() >= record.end) {
-                classesToAdd.push("o_past_event");
+            if (!this.isEventPlanned(record)) {
+                classesToAdd.push("o_unplanned_event");
             }
 
             if (!record.isAllDay && !record.isTimeHidden && record.isMonth) {
@@ -333,6 +343,8 @@ export class CalendarCommonRenderer extends Component {
         return classesToAdd;
     }
     onEventDidMount({ el, event }) {
+//        console.log("Inside the event mount");
+//        console.log(el);
         el.dataset.eventId = event.id;
         const record = this.props.model.records[event.id];
 
@@ -429,15 +441,6 @@ export class CalendarCommonRenderer extends Component {
         }
         return res;
     }
-    onEventMouseEnter(info) {
-        this.highlightEvent(info.event, "o_cw_custom_highlight");
-    }
-    onEventMouseLeave(info) {
-        if (!info.event.id) {
-            return;
-        }
-        this.unhighlightEvent(info.event, "o_cw_custom_highlight");
-    }
     onEventDragStart(info) {
         this.props.cleanSquareSelection();
         info.el.classList.add(info.view.type);
@@ -487,4 +490,17 @@ export class CalendarCommonRenderer extends Component {
         el.parentNode.insertBefore(wrapper, el);
         wrapper.appendChild(el);
     }
+
+//    setAboveOthers(event) {
+//        const timeGridColEventsItem = event.closest(".fc-timegrid-col-events");
+//        console.log(timeGridColEventsItem);
+//        if (timeGridColEventsItem) {
+//            console.log("inside the setAboveOthers");
+//            const zIndexes = []
+//            for (const timeGridEvent of timeGridColEventsItem.children) {
+//                zIndexes.push(parseInt(timeGridEvent.style.zIndex));
+//            }
+//            console.log(zIndexes);
+//        }
+//    }
 }

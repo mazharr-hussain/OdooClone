@@ -1696,6 +1696,7 @@ FullCalendar.Interaction = (function (exports, core, internal) {
         }
     }
     function computeMutation(hit0, hit1, isFromStart, instanceRange) {
+    console.log("pass inside mutation");
         let dateEnv = hit0.context.dateEnv;
         let date0 = hit0.dateSpan.range.start;
         let date1 = hit1.dateSpan.range.start;
