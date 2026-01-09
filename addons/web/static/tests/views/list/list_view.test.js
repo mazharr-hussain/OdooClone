@@ -516,6 +516,7 @@ test(`basic list view and command palette`, async () => {
         "Actions\nALT + U",
         "Search...\nALT + Q",
         "Toggle search panel\nALT + SHIFT + Q",
+        "Share View with Filters\nALT + SHIFT + H",
     ]);
 });
 

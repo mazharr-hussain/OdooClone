@@ -167,3 +167,74 @@ export function compareUrls(_url1, _url2) {
         url1.hash === url2.hash
     );
 }
+
+/**
+ *  Replaces characters if they are not inside of single quotes using a
+ *  even number of quotes lookahead.
+ *
+ *  @param {string} str string to replace from
+ *  @param {Array<[RegExp, string]} rules [["regexp to match", "replacement"], ...]
+ *  @returns {string} str without the regexp match inside single quotes
+ */
+function replaceOutsideSingleQuotes(str, rules) {
+    const lookahead = String.raw`(?=(?:[^']*'[^']*')*[^']*$)`;
+    for (const [re, to] of rules) {
+        str = str.replace(new RegExp(re.source + lookahead, "g"), to);
+    }
+    return str;
+}
+
+/**
+ * Transforms a searchModel parameter string into a URL-friendly format,
+ * avoiding long and unreadable Urls.
+ *
+ * @param {string} param
+ * @returns {string} encoded param
+ */
+export function encodeUrlSearchParams(param) {
+    param = param
+        .replace(/"&"/g, "A")
+        .replace(/"\|"/g, "O")
+        .replace(/"="/g, "E")
+        .replace(/">="/g, "G")
+        .replace(/"<="/g, "L")
+        .replace(/"!="/g, "N")
+        .replace(/"/g, "'");
+    param = replaceOutsideSingleQuotes(param, [
+        [/\s+/, ""],
+        [/,/, "*"],
+        [/\[/, "0"],
+        [/\]/, "1"],
+        [/{/, "2"],
+        [/}/, "3"],
+        [/:/, "4"],
+    ]);
+    return encodeURIComponent(param);
+}
+
+/**
+ * Reverses the transformations applied by encodeUrlSearchParams.
+ *
+ * @param {string} param encoded param
+ * @returns {string} decoded param
+ */
+export function decodeUrlSearchParams(param) {
+    param = decodeURIComponent(param);
+    param = replaceOutsideSingleQuotes(param, [
+        [/\*/, ","],
+        [/0/, "["],
+        [/1/, "]"],
+        [/2/, "{"],
+        [/3/, "}"],
+        [/4/, ":"],
+        [/A/, '"&"'],
+        [/O/, '"|"'],
+        [/E/, '"="'],
+        [/G/, '">="'],
+        [/L/, '"<="'],
+        [/N/, '"!="'],
+    ]);
+    param = param.replace(/'/g, '"'); // Single quootes allowed but not double quotes
+
+    return param;
+}
