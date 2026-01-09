@@ -651,6 +651,9 @@ export class WysiwygAdapterComponent extends Wysiwyg {
         $extraEditableZones = $extraEditableZones.add($editableSavableZones.find('.tab-pane > .oe_structure'))
             .add(this.websiteService.pageDocument.querySelectorAll(`${this.oeRecordCoverSelector} [data-oe-field]:not([data-oe-field="arch"])`));
 
+        // Image inside grid image items and image galleries can be replaces.
+        $extraEditableZones = $extraEditableZones.add($editableSavableZones.find(".o_grid_item_image img, .s_image_gallery img"));
+
         return $editableSavableZones.add($extraEditableZones).toArray();
     }
     _getReadOnlyAreas() {
@@ -660,7 +663,12 @@ export class WysiwygAdapterComponent extends Wysiwyg {
         // over all further inactive tabs when using Chrome.
         // grep: .s_tabs
         const doc = this.websiteService.pageDocument;
-        return [...doc.querySelectorAll('.tab-pane > .oe_structure')].map(el => el.parentNode);
+        const tabs = [...doc.querySelectorAll('.tab-pane > .oe_structure')].map(el => el.parentNode);
+
+        // No text should be added around grid image items nor inside image galleries.
+        const gridImages = [...doc.querySelectorAll(".o_grid_item_image, .s_image_gallery")];
+
+        return [...tabs, ...gridImages];
     }
     _getUnremovableElements() {
         return [];
