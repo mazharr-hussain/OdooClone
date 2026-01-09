@@ -625,7 +625,8 @@ FullCalendar.TimeGrid = (function (exports, core, internal$1, preact, internal$2
             }
             return stackForward;
         }
-        processNodes(topLevelNodes, 0, 0);
+        console.log("stackForward?");
+        console.log(processNodes(topLevelNodes, 0, 0));
         return rects; // TODO: sort rects by levelCoord to be consistent with toRects?
     }
     // TODO: move to general util
@@ -657,6 +658,11 @@ FullCalendar.TimeGrid = (function (exports, core, internal$1, preact, internal$2
     }
     function computeFgSegPlacements(segs, segVCoords, // might not have for every seg
     eventOrderStrict, eventMaxStack) {
+    console.log(segs);
+//        console.log("Here is the event Order strict.");
+//        console.log(eventOrderStrict);
+//        console.log("This is the eventMaxStack");
+//        console.log(eventMaxStack);
         let segInputs = [];
         let dumbSegs = []; // segs without coords
         for (let i = 0; i < segs.length; i += 1) {
@@ -679,6 +685,8 @@ FullCalendar.TimeGrid = (function (exports, core, internal$1, preact, internal$2
                 seg: segs[segRect.index],
                 rect: segRect,
             });
+            console.log("This is the segPlacement");
+            console.log(segPlacements);
         }
         for (let dumbSeg of dumbSegs) {
             segPlacements.push({ seg: dumbSeg, rect: null });
@@ -744,6 +752,8 @@ FullCalendar.TimeGrid = (function (exports, core, internal$1, preact, internal$2
         renderPositionedFgSegs(segs, // if not mirror, needs to be sorted
         segIsInvisible, isDragging, isResizing, isDateSelecting, forcedKey) {
             let { eventMaxStack, eventShortHeight, eventOrderStrict, eventMinHeight } = this.context.options;
+//            console.log("this is the context");
+//            console.log(this.context.options);
             let { date, slatCoords, eventSelection, todayRange, nowDate } = this.props;
             let isMirror = isDragging || isResizing || isDateSelecting;
             let segVCoords = computeSegVCoords(segs, date, slatCoords, eventMinHeight);
@@ -752,12 +762,17 @@ FullCalendar.TimeGrid = (function (exports, core, internal$1, preact, internal$2
                 this.renderHiddenGroups(hiddenGroups, segs),
                 segPlacements.map((segPlacement) => {
                     let { seg, rect } = segPlacement;
+
                     let instanceId = seg.eventRange.instance.instanceId;
                     let isVisible = isMirror || Boolean(!segIsInvisible[instanceId] && rect);
                     let vStyle = computeSegVStyle(rect && rect.span);
                     let hStyle = (!isMirror && rect) ? this.computeSegHStyle(rect) : { left: 0, right: 0 };
                     let isInset = Boolean(rect) && rect.stackForward > 0;
                     let isShort = Boolean(rect) && (rect.span.end - rect.span.start) < eventShortHeight; // look at other places for this problem
+//                    console.log("inside the timegrid");
+//                    console.log(vStyle);
+//                    console.log("this is the hstyle");
+//                    console.log(hStyle);
                     return (preact.createElement("div", { className: 'fc-timegrid-event-harness' +
                             (isInset ? ' fc-timegrid-event-harness-inset' : ''), key: forcedKey || instanceId, style: Object.assign(Object.assign({ visibility: isVisible ? '' : 'hidden' }, vStyle), hStyle) },
                         preact.createElement(TimeColEvent, Object.assign({ seg: seg, isDragging: isDragging, isResizing: isResizing, isDateSelecting: isDateSelecting, isSelected: instanceId === eventSelection, isShort: isShort }, internal$1.getSegMeta(seg, todayRange, nowDate)))));
@@ -815,6 +830,7 @@ FullCalendar.TimeGrid = (function (exports, core, internal$1, preact, internal$2
                 left = nearCoord;
                 right = 1 - farCoord;
             }
+//            console.log(segHCoords);
             let props = {
                 zIndex: segHCoords.stackDepth + 1,
                 left: left * 100 + '%',

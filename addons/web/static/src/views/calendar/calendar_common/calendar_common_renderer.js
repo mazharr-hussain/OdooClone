@@ -72,6 +72,7 @@ export class CalendarCommonRenderer extends Component {
             "fullCalendar",
             this.props.isDisabled ? this.disabledOptions : this.interactiveOptions
         );
+//        console.log(this.fc)
         this.clickTimeoutId = null;
         this.popover = useCalendarPopover(this.constructor.components.Popover);
         this.timeFormat = is24HourFormat() ? "HH:mm" : "hh:mm a";
@@ -216,6 +217,7 @@ export class CalendarCommonRenderer extends Component {
     }
     highlightEvent(event, className) {
         for (const el of this.fc.api.el.querySelectorAll(this.computeEventSelector(event))) {
+//            console.log(el);
             el.classList.add(className);
         }
     }
@@ -250,6 +252,11 @@ export class CalendarCommonRenderer extends Component {
     }
 
     onClick(info) {
+        console.log("this is the info");
+        console.log(info);
+        console.log("this is the el");
+        console.log(info.el);
+//        this.setAboveOthers(info.el);
         this.openPopover(info.el, this.props.model.records[info.event.id]);
         this.highlightEvent(info.event, "o_cw_custom_highlight");
     }
@@ -336,6 +343,8 @@ export class CalendarCommonRenderer extends Component {
         return classesToAdd;
     }
     onEventDidMount({ el, event }) {
+//        console.log("Inside the event mount");
+//        console.log(el);
         el.dataset.eventId = event.id;
         const record = this.props.model.records[event.id];
 
@@ -481,4 +490,17 @@ export class CalendarCommonRenderer extends Component {
         el.parentNode.insertBefore(wrapper, el);
         wrapper.appendChild(el);
     }
+
+//    setAboveOthers(event) {
+//        const timeGridColEventsItem = event.closest(".fc-timegrid-col-events");
+//        console.log(timeGridColEventsItem);
+//        if (timeGridColEventsItem) {
+//            console.log("inside the setAboveOthers");
+//            const zIndexes = []
+//            for (const timeGridEvent of timeGridColEventsItem.children) {
+//                zIndexes.push(parseInt(timeGridEvent.style.zIndex));
+//            }
+//            console.log(zIndexes);
+//        }
+//    }
 }
