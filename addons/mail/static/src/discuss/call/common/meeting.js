@@ -8,7 +8,16 @@ import {
     useMessageScrolling,
 } from "@mail/utils/common/hooks";
 
-import { Component, onMounted, onWillUnmount, useChildSubEnv, useSubEnv } from "@odoo/owl";
+import {
+    Component,
+    onMounted,
+    onWillUnmount,
+    useChildSubEnv,
+    useEffect,
+    useRef,
+    useState,
+    useSubEnv,
+} from "@odoo/owl";
 
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useService } from "@web/core/utils/hooks";
@@ -39,6 +48,27 @@ export class Meeting extends Component {
         this.store = useService("mail.store");
         this.ui = useService("ui");
         this.rtc = useService("discuss.rtc");
+        this.meetingBottomRef = useRef("meeting-bottom");
+        this.state = useState({ isSmallSideActions: false });
+        const observer = new ResizeObserver(() => {
+            if (!this.meetingBottomRef?.el) {
+                this.state.isSmallSideActions = false;
+            }
+            this.state.isSmallSideActions =
+                this.meetingBottomRef.el.scrollWidth > this.meetingBottomRef.el.clientWidth;
+        });
+        useEffect(
+            (el) => {
+                if (!el) {
+                    return;
+                }
+                observer.observe(el);
+                return () => {
+                    observer.unobserve(el);
+                };
+            },
+            () => [this.meetingBottomRef.el]
+        );
         onMounted(() => {
             if (this.props.autoOpenAction) {
                 this.threadActions.actions
@@ -69,5 +99,11 @@ export class Meeting extends Component {
 
     get channel() {
         return this.store.rtc.channel;
+    }
+
+    get isSmallSideActions() {
+        return (
+            this.props.meetingBottomRef.el.scrollWidth > this.props.meetingBottomRef.el.clientWidth
+        );
     }
 }
