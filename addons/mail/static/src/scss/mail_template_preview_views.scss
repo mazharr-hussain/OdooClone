@@ -1,9 +1,33 @@
 .o_mail_template_preview_form_view {
+    &, .o_form_view_container, .o_content, .o_form_renderer, .o_form_sheet, .o_form_sheet > div {
+        min-height: 0 !important;
+    }
+
+    .o_content, .o_form_sheet_bg, .o_form_sheet {
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
     .o_form_label.o_form_label_readonly {
-        opacity: 1;
         font-weight: 500;
     }
     .o_attachment {
         max-width: 325px;
     }
+    .o_record_selector {
+        .o_dropdown_button, .o_m2o_avatar {
+            display: none;
+        }
+    }
+    .o_select_menu .o_select_menu_caret::after {
+        visibility: visible;
+    }
+    iframe {
+        width: 100%;
+    }
+}
+
+.modal-body:has(.o_mail_template_preview_form_view) {
+    display: flex;
+    flex-direction: column;
 }

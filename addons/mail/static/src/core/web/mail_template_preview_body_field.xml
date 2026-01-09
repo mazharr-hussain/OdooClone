@@ -1,0 +1,20 @@
+<templates>
+
+<t t-name="mail.MailTemplatePreviewBodyField" t-inherit="html_editor.HtmlField" t-inherit-mode="primary">
+    <xpath expr="//t[@t-if='this.displayReadonly']" position="before">
+        <div t-if="!props.record.data.no_record" class="d-flex flex-row position-absolute end-0 z-1 gap-1 flex-wrap" style="height: 35px;">
+            <div class="position-relative border border-2 border-black p-1 px-2 bg-white" style="max-width: 190px;" >
+                <i class="fa fa-search position-absolute end-0 me-3 mt-1"/>
+                <RecordSelector t-props="multiRecordSelectorProps"/>
+            </div>
+            <div t-if="props.record.data.has_several_languages_installed" class="border border-2 border-black p-1 px-2 bg-white" style="max-width: 60px;" >
+                <SelectMenu choices="choices" onSelect.bind="updateLang" placeholder="'&#x1F310;'" value="props.record.data.lang"/>
+            </div>
+            <div class="d-flex border border-2 border-black px-3 bg-white" >
+                <Pager t-props="pagerProps"/>
+            </div>
+        </div>
+    </xpath>
+</t>
+
+</templates>
