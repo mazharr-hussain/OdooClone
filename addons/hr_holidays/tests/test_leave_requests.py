@@ -360,6 +360,7 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'flexible_hours': True,
             'full_time_required_hours': 21,
             'hours_per_day': 3,
+            'company_id': False,
         })
         employee_1, employee_2 = self.env['hr.employee'].sudo().create([
             {
@@ -593,7 +594,8 @@ class TestLeaveRequests(TestHrHolidaysCommon):
         calendar.write({
             'flexible_hours': True,
             'hours_per_day': 8.0,
-            'full_time_required_hours': 40
+            'full_time_required_hours': 40,
+            'company_id': False,
         })
 
         leave1 = self.env['hr.leave'].create({
@@ -1684,7 +1686,8 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'name': 'Test calendar',
             'hours_per_day': 8,
             'full_time_required_hours': 56,
-            'flexible_hours': True
+            'flexible_hours': True,
+            'company_id': False,
         })
         self.employee_emp.resource_calendar_id = calendar
         # Create a public holiday for the flexible calendar
@@ -1761,7 +1764,8 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'name': 'Test calendar',
             'hours_per_day': 8,
             'full_time_required_hours': 56,
-            'flexible_hours': True
+            'flexible_hours': True,
+            'company_id': False,
         })
         self.employee_emp.resource_calendar_id = calendar
         self.env['resource.calendar.leaves'].create([
@@ -2613,7 +2617,8 @@ class TestLeaveRequests(TestHrHolidaysCommon):
             'name': 'Test calendar',
             'hours_per_day': 8,
             'full_time_required_hours': 56,
-            'flexible_hours': True
+            'flexible_hours': True,
+            'company_id': False,
         })
 
         self.employee_emp.tz = 'Australia/Darwin'

@@ -355,6 +355,7 @@ class TestTimesheetHolidays(TestCommonTimesheet):
             'hours_per_day': 10,
             'full_time_required_hours': 10,
             'flexible_hours': True,
+            'company_id': False,
         })
 
         self.empl_employee.resource_calendar_id = flex_40h_calendar

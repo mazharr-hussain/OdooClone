@@ -578,6 +578,7 @@ class TestTimesheetGlobalTimeOff(common.TransactionCase):
             'hours_per_day': 7.0,
             'full_time_required_hours': 7.0,
             'flexible_hours': True,
+            'company_id': False,
         })
 
         self.flexible_employee = self.env['hr.employee'].create({

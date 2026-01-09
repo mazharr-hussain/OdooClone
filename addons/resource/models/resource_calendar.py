@@ -162,6 +162,18 @@ class ResourceCalendar(models.Model):
         for calendar in self.filtered("company_id"):
             calendar.full_time_required_hours = calendar.company_id.resource_calendar_id.hours_per_week
 
+    @api.constrains('full_time_required_hours', 'company_id')
+    def _check_full_time_hours_consistency(self):
+        for calendar in self:
+            if not calendar.company_id:
+                continue
+            reference = calendar.company_id.resource_calendar_id
+            if reference and float_compare(calendar.full_time_required_hours, reference.hours_per_week, precision_digits=2) != 0:
+                raise ValidationError(self.env._(
+                    "Cannot manually set the Full Time Required Hours"
+                    "This value is synchronized with the Company's default working calendar"
+                ))
+
     @api.depends("schedule_type")
     def _compute_flexible_hours(self):
         for calendar in self:

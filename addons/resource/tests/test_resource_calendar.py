@@ -51,6 +51,7 @@ class TestResourceCalendar(TransactionCase):
             'hours_per_day': 7.0,
             'full_time_required_hours': 7.0,
             'flexible_hours': True,
+            'company_id': False,
         })
         start_dt = datetime(2025, 6, 4, 0, 0, 0).astimezone(UTC)
         end_dt = datetime(2025, 6, 4, 12, 0, 0).astimezone(UTC)
