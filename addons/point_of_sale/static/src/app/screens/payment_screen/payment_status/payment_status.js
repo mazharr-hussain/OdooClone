@@ -18,14 +18,7 @@ export class PaymentScreenStatus extends Component {
     }
 
     get isRemaining() {
-        const isNegative = this.order.totalDue < 0;
-        const remainingDue = this.order.remainingDue;
-
-        if ((isNegative && remainingDue > 0) || (!isNegative && remainingDue <= 0)) {
-            return false;
-        } else {
-            return true;
-        }
+        return this.order.remainingDue >= 0;
     }
 
     get statusText() {
