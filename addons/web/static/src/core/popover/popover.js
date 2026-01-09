@@ -5,7 +5,7 @@ import { usePosition } from "@web/core/position/position_hook";
 import { reverseForRTL } from "@web/core/position/utils";
 import { useActiveElement } from "@web/core/ui/ui_service";
 import { mergeClasses } from "@web/core/utils/classname";
-import { useForwardRefToParent } from "@web/core/utils/hooks";
+import { useBackButton, useForwardRefToParent } from "@web/core/utils/hooks";
 
 /**
  * @param {EventTarget} target
@@ -34,17 +34,12 @@ function useClickAway(callback) {
         }
     }
 
-    function navigationHandler() {
-        callback(document.documentElement);
-    }
-
     function pointerDownHandler(ev) {
         callback(ev.composedPath()[0]);
     }
 
     useEarlyExternalListener(window, "pointerdown", pointerDownHandler, { capture: true });
     useEarlyExternalListener(window, "blur", blurHandler, { capture: true });
-    useEarlyExternalListener(window, "popstate", navigationHandler, { capture: true });
 }
 
 const POPOVERS = new WeakMap();
@@ -155,6 +150,11 @@ export class Popover extends Component {
         } else {
             this.props.close();
         }
+
+        useBackButton(
+            () => this.props.close(),
+            () => this.props.target.isConnected
+        );
     }
 
     get defaultClassObj() {

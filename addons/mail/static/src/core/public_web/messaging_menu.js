@@ -10,7 +10,7 @@ import { Dropdown } from "@web/core/dropdown/dropdown";
 import { useDropdownState } from "@web/core/dropdown/dropdown_hooks";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
-import { useService } from "@web/core/utils/hooks";
+import { useBackButton, useService } from "@web/core/utils/hooks";
 import { getActiveHotkey } from "@web/core/hotkeys/hotkey_service";
 import { DiscussContent } from "./discuss_content";
 
@@ -33,7 +33,12 @@ export class MessagingMenu extends Component {
         this.dropdown = useDropdownState();
         this.notificationList = useRef("notification-list");
         useSubEnv({ inMessagingMenu: { dropdown: this.dropdown } });
-
+        if (this.ui.isSmall) {
+            useBackButton(
+                () => this.dropdown.close(),
+                () => this.dropdown.isOpen
+            );
+        }
         useExternalListener(window, "keydown", this.onKeydown, true);
     }
 

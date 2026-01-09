@@ -372,10 +372,6 @@ test("popover closes when navigating", async () => {
     await mountWithCleanup(Popover, {
         props: {
             close: () => expect.step("close"),
-            closeOnClickAway: (target) => {
-                expect.step(target.tagName);
-                return true;
-            },
             target: getFixture(),
             component: Content,
         },
@@ -386,7 +382,7 @@ test("popover closes when navigating", async () => {
     history.back(); // Head back
     await animationFrame();
 
-    expect.verifySteps(["HTML", "close"]);
+    expect.verifySteps(["close"]);
 });
 
 test("popover position is updated when the content dimensions change", async () => {

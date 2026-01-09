@@ -1,7 +1,7 @@
 import { Component, useExternalListener, useRef } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
-import { useService } from "@web/core/utils/hooks";
+import { useBackButton, useService } from "@web/core/utils/hooks";
 import { browser } from "@web/core/browser/browser";
 
 class MessageSeenIndicatorDialog extends Component {
@@ -12,6 +12,7 @@ class MessageSeenIndicatorDialog extends Component {
     setup() {
         super.setup();
         this.contentRef = useRef("content");
+        this.ui = useService("ui");
         useExternalListener(
             browser,
             "click",
@@ -22,6 +23,9 @@ class MessageSeenIndicatorDialog extends Component {
             },
             true
         );
+        if (this.ui.isSmall) {
+            useBackButton(() => this.props.close());
+        }
     }
 }
 
