@@ -28,14 +28,14 @@
     .o_progressbar {
         // Force progress bars to respect table's layout
         display: table-row;
-        justify-content: end;
+        justify-content: start;
         .o_rtl & {
-            justify-content: flex-start;
+            justify-content: flex-end;
             text-align: right;
         }
         .o_progressbar_value {
             span {
-                min-width: 1.5rem;
+                min-width: auto;
             }
             span:last-child{
                 text-align: left;
