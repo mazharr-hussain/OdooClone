@@ -532,14 +532,6 @@ export class DiscussChannel extends models.ServerModel {
 
         const [channel] = this.browse(ids);
         this.write([channel.id], { name });
-        this.message_post(
-            channel.id,
-            makeKwArgs({
-                body: `<div data-oe-type="channel_rename" class="o_mail_notification">${name}</div>`,
-                message_type: "notification",
-                subtype_xmlid: "mail.mt_comment",
-            })
-        );
     }
 
     /**
@@ -941,9 +933,29 @@ export class DiscussChannel extends models.ServerModel {
                 });
             }
         }
+        const oldNames = {};
+        if ("name" in values) {
+            for (const channel of channels) {
+                oldNames[channel.id] = channel.name;
+            }
+        }
         const result = super.write(...arguments);
         const notifications = [];
         for (const channel of channels) {
+            if (
+                "name" in values &&
+                ["channel", "group"].includes(channel.channel_type) &&
+                channel.name !== oldNames[channel.id]
+            ) {
+                this.message_post(
+                    channel.id,
+                    makeKwArgs({
+                        body: `<div data-oe-type="channel_rename" class="o_mail_notification">${values.name}</div>`,
+                        message_type: "notification",
+                        subtype_xmlid: "mail.mt_comment",
+                    })
+                );
+            }
             const basicInfo = this._channel_basic_info(channel.id);
             const previousBasicInfo = basicInfoByChannelId[channel.id];
             const changes = [];

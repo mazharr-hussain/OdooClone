@@ -627,17 +627,43 @@ class TestChannelInternals(MailCommon, HttpCase):
         test_channel.image_128 = base64.b64encode(("<svg/>").encode())
         self.assertEqual(test_channel.avatar_128, test_channel.image_128)
 
+    @freeze_time("2020-03-22 10:42:06")
     def test_channel_write_should_send_notification(self):
         channel = self.env['discuss.channel'].create({"name": "test", "description": "test"})
-        with self.assertBus(
-            [(self.cr.dbname, "discuss.channel", channel.id)],
-            [
-                {
-                    "type": "mail.record/insert",
-                    "payload": {"discuss.channel": [{"id": channel.id, "name": "test test"}]},
-                }
-            ],
-        ):
+
+        def get_channel_write_bus():
+            last_message = self.env["mail.message"].search([
+                ("model", "=", "discuss.channel"),
+                ("res_id", "=", channel.id),
+            ], order="id desc", limit=1)
+            message_store_data = Store(channel).add(last_message).get_result()
+            return (
+                [
+                    (self.cr.dbname, "discuss.channel", channel.id),
+                    (self.cr.dbname, "res.partner", self.env.user.partner_id.id),
+                    (self.cr.dbname, "discuss.channel", channel.id),
+                    (self.cr.dbname, "discuss.channel", channel.id),
+                ],
+                [
+                    {
+                        "type": "discuss.channel/new_message",
+                        "payload": {"data": message_store_data, "id": channel.id},
+                    },
+                    {
+                        "type": "mail.record/insert",
+                        "payload": {
+                            "discuss.channel": [
+                                {
+                                    "id": channel.id,
+                                    "name": "test test",
+                                    "last_interest_dt": "2020-03-22 10:42:06",
+                                },
+                            ],
+                        },
+                    },
+                ],
+            )
+        with self.assertBus(get_params=get_channel_write_bus):
             channel.name = "test test"
 
     def test_channel_write_should_send_notification_if_image_128_changed(self):
