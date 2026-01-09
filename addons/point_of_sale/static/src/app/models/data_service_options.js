@@ -70,7 +70,6 @@ export class DataServiceOptions {
             "pos.session",
             "pos.config",
             "res.users",
-            "pos.order",
             "account.tax", // Cannot be auto-loaded because the record needs adaptions
         ];
     }
