@@ -1,11 +1,16 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo.addons.mail.tests import common
-from odoo.tests import new_test_user, tagged
+from odoo.tests import new_test_user, tagged, users
 
 
 @tagged("-at_install", "post_install", "mail_message")
 class TestMailMessage(common.MailCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.bob_user = new_test_user(cls.env, login="bob")
+
     def test_unlink_failure_message_notify_author(self):
         recipient = new_test_user(self.env, login="Bob", email="invalid_email_addr")
         with self.mock_mail_gateway():
@@ -26,3 +31,18 @@ class TestMailMessage(common.MailCommon):
             ],
         ):
             message.unlink()
+
+    @users("bob")
+    def test_can_star_message_without_write_access(self):
+        message = self.env["mail.message"].sudo().create({
+            "author_id": self.partner_admin.id,
+            "model": "res.partner",
+            "res_id": self.partner_admin.id,
+            "body": "Hey this is me!",
+        })
+        message = message.sudo(False)
+        self.assertFalse(message.has_access("write"))
+        message.toggle_message_starred()
+        self.assertIn(self.env.user.partner_id, message.starred_partner_ids)
+        self.env["mail.message"].unstar_all()
+        self.assertNotIn(self.env.user.partner_id, message.starred_partner_ids)
