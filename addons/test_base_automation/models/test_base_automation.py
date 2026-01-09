@@ -108,6 +108,16 @@ class Task(models.Model):
         'test_base_automation.project',
         compute='_compute_project_id', recursive=True, store=True, readonly=False,
     )
+<<<<<<< 29492676130e234dcd367433a429e86a0a040def
+||||||| 75ca0fec9a0d3b1e3a05a8bf3101bbe21846ac7a
+    state = fields.Boolean(tracking=True)
+=======
+    state = fields.Boolean(tracking=True)
+    allocated_hours = fields.Float()
+    trigger_hours = fields.Float("Save time to trigger effective hours")
+    remaining_hours = fields.Float("Time Remaining", compute='_compute_remaining_hours', store=True, readonly=True, help="Number of allocated hours minus the number of hours spent.")
+    effective_hours = fields.Float("Time Spent", compute='_compute_effective_hours', compute_sudo=True, store=True)
+>>>>>>> e876796c026367dc5790bc3f537c09e9f6ae5a8d
 
     @api.depends('parent_id.project_id')
     def _compute_project_id(self):
@@ -115,6 +125,33 @@ class Task(models.Model):
             if not task.project_id:
                 task.project_id = task.parent_id.project_id
 
+<<<<<<< 29492676130e234dcd367433a429e86a0a040def
+||||||| 75ca0fec9a0d3b1e3a05a8bf3101bbe21846ac7a
+    def _track_template(self, changes):
+        if 'state' in changes:
+            return {'state': (self.env.ref("test_base_automation.test_tracking_template"), {})}
+        return {}
+
+=======
+    def _track_template(self, changes):
+        if 'state' in changes:
+            return {'state': (self.env.ref("test_base_automation.test_tracking_template"), {})}
+        return {}
+
+    @api.depends('trigger_hours')
+    def _compute_effective_hours(self):
+        for task in self:
+            task.effective_hours = task.trigger_hours
+
+    @api.depends('effective_hours')
+    def _compute_remaining_hours(self):
+        for task in self:
+            if not task.allocated_hours:
+                task.remaining_hours = 0.0
+            else:
+                task.remaining_hours = task.allocated_hours - task.effective_hours
+
+>>>>>>> e876796c026367dc5790bc3f537c09e9f6ae5a8d
 
 class Stage(models.Model):
     _name = _description = 'test_base_automation.stage'
