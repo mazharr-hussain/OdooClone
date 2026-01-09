@@ -77,7 +77,11 @@ export class PosOrderAccounting extends Base {
             return 0;
         }
 
-        const tolerance = this.orderIsRounded ? this.config.rounding_method.rounding : 0;
+        const tolerance = this.orderIsRounded
+            ? this.config.rounding_method.method === "HALF-UP"
+                ? this.config.rounding_method.rounding / 2
+                : this.config.rounding_method.rounding
+            : 0;
         const amount = Math.abs(total - this.amountPaid) <= tolerance ? 0 : Math.abs(remaining);
         return isNegative ? this.currency.round(-amount) : this.currency.round(amount);
     }
@@ -107,7 +111,11 @@ export class PosOrderAccounting extends Base {
         const total = this.prices.taxDetails.total_amount_no_rounding;
         const isNegative = this.amountPaid > total;
         const remaining = total - this.amountPaid;
-        const tolerance = this.orderIsRounded ? this.config.rounding_method.rounding : 0;
+        const tolerance = this.orderIsRounded
+            ? this.config.rounding_method.method === "HALF-UP"
+                ? this.config.rounding_method.rounding / 2
+                : this.config.rounding_method.rounding
+            : 0;
         const amount = Math.abs(total - this.amountPaid) <= tolerance ? Math.abs(remaining) : 0;
         return isNegative ? this.currency.round(amount) : this.currency.round(-amount);
     }
