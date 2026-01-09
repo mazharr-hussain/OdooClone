@@ -127,8 +127,9 @@ class PosOrder(models.Model):
                 _logger.warning('Could not fully process the POS Order: %s', tools.exception_to_unicode(e))
             except Exception as e:
                 _logger.error('Could not fully process the POS Order: %s', tools.exception_to_unicode(e), exc_info=True)
-            self._create_order_picking()
+            # self._create_order_picking()
             self._compute_total_cost_in_real_time()
+            # self.product_id.qty_available
 
         self._generate_order_invoice()
         return self.id
@@ -294,12 +295,12 @@ class PosOrder(models.Model):
                 }))
         return invoice_lines
 
-    def _get_pos_anglo_saxon_price_unit(self, product, partner_id, quantity):
-        moves = self.filtered(lambda o: o.partner_id.id == partner_id)\
-            .mapped('picking_ids.move_ids')\
-            .filtered(lambda m: m.is_valued and m.product_id.valuation == 'real_time' and m.product_id.id == product.id)\
-            .sorted(lambda x: x.date)
-        return moves._get_price_unit()
+    # def _get_pos_anglo_saxon_price_unit(self, product, partner_id, quantity):
+    #     moves = self.filtered(lambda o: o.partner_id.id == partner_id)\
+    #         .mapped('picking_ids.move_ids')\
+    #         .filtered(lambda m: m.is_valued and m.product_id.valuation == 'real_time')\
+    #         .sorted(lambda x: x.date)
+    #     return moves._get_price_unit()
 
     name = fields.Char(string='Order Ref', required=True, readonly=True, copy=False, default='/')
     last_order_preparation_change = fields.Char(string='Last preparation change', help="Last printed state of the order")
@@ -337,11 +338,11 @@ class PosOrder(models.Model):
         'Status', readonly=True, copy=False, default='draft', index=True)
 
     account_move = fields.Many2one('account.move', string='Invoice', readonly=True, copy=False, index="btree_not_null")
-    picking_ids = fields.One2many('stock.picking', 'pos_order_id')
-    picking_count = fields.Integer(compute='_compute_picking_count')
-    failed_pickings = fields.Boolean(compute='_compute_picking_count')
-    picking_type_id = fields.Many2one('stock.picking.type', related='session_id.config_id.picking_type_id', string="Operation Type", readonly=False)
-    stock_reference_ids = fields.Many2many('stock.reference', 'stock_reference_pos_order_rel', 'pos_order_id', 'reference_id', string="Reference")
+    # picking_ids = fields.One2many('stock.picking', 'pos_order_id')
+    # picking_count = fields.Integer(compute='_compute_picking_count')
+    # failed_pickings = fields.Boolean(compute='_compute_picking_count')
+    # picking_type_id = fields.Many2one('stock.picking.type', related='session_id.config_id.picking_type_id', string="Operation Type", readonly=False)
+    # stock_reference_ids = fields.Many2many('stock.reference', 'stock_reference_pos_order_rel', 'pos_order_id', 'reference_id', string="Reference")
     preset_id = fields.Many2one('pos.preset', string='Preset')
     floating_order_name = fields.Char(string='Order Name')
     general_customer_note = fields.Text(string='General Customer Note')
@@ -443,11 +444,11 @@ class PosOrder(models.Model):
         for order in self:
             order.is_invoiced = bool(order.account_move)
 
-    @api.depends('picking_ids', 'picking_ids.state')
-    def _compute_picking_count(self):
-        for order in self:
-            order.picking_count = len(order.picking_ids)
-            order.failed_pickings = bool(order.picking_ids.filtered(lambda p: p.state != 'done'))
+    # @api.depends('picking_ids', 'picking_ids.state')
+    # def _compute_picking_count(self):
+    #     for order in self:
+    #         order.picking_count = len(order.picking_ids)
+    #         order.failed_pickings = bool(order.picking_ids.filtered(lambda p: p.state != 'done'))
 
     @api.depends('date_order', 'company_id', 'currency_id', 'company_id.currency_id')
     def _compute_currency_rate(self):
@@ -474,20 +475,20 @@ class PosOrder(models.Model):
         """
         for order in self:
             lines = order.lines
-            if not order._should_create_picking_real_time():
-                storable_fifo_avco_lines = lines.filtered(lambda l: l._is_product_storable_fifo_avco())
-                lines -= storable_fifo_avco_lines
-            stock_moves = order.picking_ids.move_ids
-            lines._compute_total_cost(stock_moves)
+            # if not order._should_create_picking_real_time():
+                # storable_fifo_avco_lines = lines.filtered(lambda l: l._is_product_storable_fifo_avco())
+                # lines -= storable_fifo_avco_lines
+            # stock_moves = order.picking_ids.move_ids
+            lines._compute_total_cost()
 
-    def _compute_total_cost_at_session_closing(self, stock_moves):
-        """
-        Compute the margin at the end of the session. This method should be called to compute the remaining lines margin
-        containing a storable product with a fifo/avco cost method and then compute the order margin
-        """
-        for order in self:
-            storable_fifo_avco_lines = order.lines.filtered(lambda l: l._is_product_storable_fifo_avco())
-            storable_fifo_avco_lines._compute_total_cost(stock_moves)
+    # def _compute_total_cost_at_session_closing(self, stock_moves):
+    #     """
+    #     Compute the margin at the end of the session. This method should be called to compute the remaining lines margin
+    #     containing a storable product with a fifo/avco cost method and then compute the order margin
+    #     """
+    #     for order in self:
+    #         storable_fifo_avco_lines = order.lines.filtered(lambda l: l._is_product_storable_fifo_avco())
+    #         storable_fifo_avco_lines._compute_total_cost(stock_moves)
 
     @api.depends('lines.margin', 'is_total_cost_computed')
     def _compute_margin(self):
@@ -687,13 +688,13 @@ class PosOrder(models.Model):
     def get_reference_last_part(self):
         return self.pos_reference.split('-')[-1]
 
-    def action_stock_picking(self):
-        self.ensure_one()
-        action = self.env['ir.actions.act_window']._for_xml_id('stock.action_picking_tree_ready')
-        action['display_name'] = _('Pickings')
-        action['context'] = {}
-        action['domain'] = [('id', 'in', self.picking_ids.ids)]
-        return action
+    # def action_stock_picking(self):
+    #     self.ensure_one()
+    #     action = self.env['ir.actions.act_window']._for_xml_id('stock.action_picking_tree_ready')
+    #     action['display_name'] = _('Pickings')
+    #     action['context'] = {}
+    #     action['domain'] = [('id', 'in', self.picking_ids.ids)]
+    #     return action
 
     def action_view_invoice(self):
         invoices = self.account_move
@@ -1000,32 +1001,32 @@ class PosOrder(models.Model):
                         'display_type': 'rounding',
                     })
         # Stock.
-        if self.company_id.inventory_valuation == 'real_time' and self.picking_ids.ids:
-            stock_moves = self.env['stock.move'].sudo().search([
-                ('picking_id', 'in', self.picking_ids.ids),
-                ('product_id.valuation', '=', 'real_time'),
-            ])
-            for stock_move in stock_moves:
-                product_accounts = stock_move.product_id._get_product_accounts()
-                expense_account = product_accounts['expense']
-                stock_account = product_accounts['stock_valuation']
-                balance = -sum(stock_move.mapped('value'))
-                aml_vals_list_per_nature['stock'].append({
-                    'name': _("Stock variation for %s", stock_move.product_id.name),
-                    'account_id': expense_account.id,
-                    'partner_id': commercial_partner.id,
-                    'currency_id': self.company_id.currency_id.id,
-                    'amount_currency': balance,
-                    'balance': balance,
-                })
-                aml_vals_list_per_nature['stock'].append({
-                    'name': _("Stock variation for %s", stock_move.product_id.name),
-                    'account_id': stock_account.id,
-                    'partner_id': commercial_partner.id,
-                    'currency_id': self.company_id.currency_id.id,
-                    'amount_currency': -balance,
-                    'balance': -balance,
-                })
+        # if self.company_id.inventory_valuation == 'real_time' and self.picking_ids.ids:
+        #     stock_moves = self.env['stock.move'].sudo().search([
+        #         ('picking_id', 'in', self.picking_ids.ids),
+        #         ('product_id.valuation', '=', 'real_time'),
+        #     ])
+        #     for stock_move in stock_moves:
+        #         product_accounts = stock_move.product_id._get_product_accounts()
+        #         expense_account = product_accounts['expense']
+        #         stock_account = product_accounts['stock_valuation']
+        #         balance = -sum(stock_move.mapped('value'))
+        #         aml_vals_list_per_nature['stock'].append({
+        #             'name': _("Stock variation for %s", stock_move.product_id.name),
+        #             'account_id': expense_account.id,
+        #             'partner_id': commercial_partner.id,
+        #             'currency_id': self.company_id.currency_id.id,
+        #             'amount_currency': balance,
+        #             'balance': balance,
+        #         })
+        #         aml_vals_list_per_nature['stock'].append({
+        #             'name': _("Stock variation for %s", stock_move.product_id.name),
+        #             'account_id': stock_account.id,
+        #             'partner_id': commercial_partner.id,
+        #             'currency_id': self.company_id.currency_id.id,
+        #             'amount_currency': -balance,
+        #             'balance': -balance,
+        #         })
 
         # sort self.payment_ids by is_split_transaction:
         for payment_id in self.payment_ids:
@@ -1097,8 +1098,8 @@ class PosOrder(models.Model):
         self.ensure_one()
         if not (move := self.account_move):
             self.write({'to_invoice': True})
-            if self.company_id.anglo_saxon_accounting and self.session_id.update_stock_at_closing and self.session_id.state != 'closed':
-                self._create_order_picking()
+            # if self.company_id.anglo_saxon_accounting and self.session_id.update_stock_at_closing and self.session_id.state != 'closed':
+            #     self._create_order_picking()
             move = self._generate_pos_order_invoice()
         return {
             'name': _('Customer Invoice'),
@@ -1268,25 +1269,25 @@ class PosOrder(models.Model):
         refunded_orderline_ids = [line[2]['refunded_orderline_id'] for line in order['lines'] if line[0] in [0, 1] and line[2].get('refunded_orderline_id')]
         return self.env['pos.order.line'].browse(refunded_orderline_ids).mapped('order_id')
 
-    def _should_create_picking_real_time(self):
-        return not self.session_id.update_stock_at_closing or (self.company_id.anglo_saxon_accounting and self.to_invoice)
+    # def _should_create_picking_real_time(self):
+    #     return not self.session_id.update_stock_at_closing or (self.company_id.anglo_saxon_accounting and self.to_invoice)
+    # TODO: to be moved to a bridge module
+    # def _create_order_picking(self):
+    #     self.ensure_one()
+    #     if self.shipping_date:
+    #         self.sudo().lines._launch_stock_rule_from_pos_order_lines()
+    #     else:
+    #         if self._should_create_picking_real_time():
+    #             picking_type = self.config_id.picking_type_id
+    #             if self.partner_id.property_stock_customer:
+    #                 destination_id = self.partner_id.property_stock_customer.id
+    #             elif not picking_type or not picking_type.default_location_dest_id:
+    #                 destination_id = self.env['stock.warehouse']._get_partner_locations()[0].id
+    #             else:
+    #                 destination_id = picking_type.default_location_dest_id.id
 
-    def _create_order_picking(self):
-        self.ensure_one()
-        if self.shipping_date:
-            self.sudo().lines._launch_stock_rule_from_pos_order_lines()
-        else:
-            if self._should_create_picking_real_time():
-                picking_type = self.config_id.picking_type_id
-                if self.partner_id.property_stock_customer:
-                    destination_id = self.partner_id.property_stock_customer.id
-                elif not picking_type or not picking_type.default_location_dest_id:
-                    destination_id = self.env['stock.warehouse']._get_partner_locations()[0].id
-                else:
-                    destination_id = picking_type.default_location_dest_id.id
-
-                pickings = self.env['stock.picking']._create_picking_from_pos_order_lines(destination_id, self.lines, picking_type, self.partner_id)
-                pickings.write({'pos_session_id': self.session_id.id, 'pos_order_id': self.id, 'origin': self.name})
+    #             pickings = self.env['stock.picking']._create_picking_from_pos_order_lines(destination_id, self.lines, picking_type, self.partner_id)
+    #             pickings.write({'pos_session_id': self.session_id.id, 'pos_order_id': self.id, 'origin': self.name})
 
     def add_payment(self, data):
         """Create a new payment for the order"""
@@ -1611,46 +1612,46 @@ class PosOrderLine(models.Model):
                 line.order_id.message_post(body=line.order_id._prepare_pos_log(body))
         return super().write(vals)
 
-    @api.model
-    def get_existing_lots(self, company_id, config_id, product_id):
-        """
-        Return the lots that are still available in the given company.
-        The lot is available if its quantity in the corresponding stock_quant and pos stock location is > 0.
-        """
-        self.check_access('read')
-        pos_config = self.env['pos.config'].browse(config_id)
-        if not pos_config:
-            raise UserError(_('No PoS configuration found'))
+    # @api.model
+    # def get_existing_lots(self, company_id, config_id, product_id):
+    #     """
+    #     Return the lots that are still available in the given company.
+    #     The lot is available if its quantity in the corresponding stock_quant and pos stock location is > 0.
+    #     """
+    #     self.check_access('read')
+    #     pos_config = self.env['pos.config'].browse(config_id)
+    #     if not pos_config:
+    #         raise UserError(_('No PoS configuration found'))
 
-        src_loc = pos_config.picking_type_id.default_location_src_id
+    #     src_loc = pos_config.picking_type_id.default_location_src_id
 
-        domain = [
-            '|',
-            ('company_id', '=', False),
-            ('company_id', '=', company_id),
-            ('product_id', '=', product_id),
-            ('location_id', 'in', src_loc.child_internal_location_ids.ids),
-            ('quantity', '>', 0),
-            ('lot_id', '!=', False),
-        ]
+    #     domain = [
+    #         '|',
+    #         ('company_id', '=', False),
+    #         ('company_id', '=', company_id),
+    #         ('product_id', '=', product_id),
+    #         ('location_id', 'in', src_loc.child_internal_location_ids.ids),
+    #         ('quantity', '>', 0),
+    #         ('lot_id', '!=', False),
+    #     ]
 
-        groups = self.sudo().env['stock.quant']._read_group(
-            domain=domain,
-            groupby=['lot_id'],
-            aggregates=['quantity:sum']
-        )
+    #     groups = self.sudo().env['stock.quant']._read_group(
+    #         domain=domain,
+    #         groupby=['lot_id'],
+    #         aggregates=['quantity:sum']
+    #     )
 
-        result = []
-        for lot_recordset, total_quantity in groups:
-            if lot_recordset:
-                result.append({
-                    'id': lot_recordset.id,
-                    'name': lot_recordset.name,
-                    'product_qty': total_quantity,
-                    'expiration_date': lot_recordset.expiration_date,
-                })
+    #     result = []
+    #     for lot_recordset, total_quantity in groups:
+    #         if lot_recordset:
+    #             result.append({
+    #                 'id': lot_recordset.id,
+    #                 'name': lot_recordset.name,
+    #                 'product_qty': total_quantity,
+    #                 'expiration_date': lot_recordset.expiration_date,
+    #             })
 
-        return result
+    #     return result
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_order_state(self):
@@ -1736,52 +1737,52 @@ class PosOrderLine(models.Model):
         }
         return values
 
-    def _launch_stock_rule_from_pos_order_lines(self):
+    # def _launch_stock_rule_from_pos_order_lines(self):
 
-        procurements = []
-        for line in self:
-            line = line.with_company(line.company_id)
-            if line.product_id.type != 'consu':
-                continue
+    #     procurements = []
+    #     for line in self:
+    #         line = line.with_company(line.company_id)
+    #         if line.product_id.type != 'consu':
+    #             continue
 
-            reference_ids = line.order_id.stock_reference_ids
-            if not reference_ids:
-                reference_ids = self.env['stock.reference'].create(line._prepare_reference_vals())
-                line.order_id.stock_reference_ids = [Command.set(reference_ids.ids)]
+    #         reference_ids = line.order_id.stock_reference_ids
+    #         if not reference_ids:
+    #             reference_ids = self.env['stock.reference'].create(line._prepare_reference_vals())
+    #             line.order_id.stock_reference_ids = [Command.set(reference_ids.ids)]
 
-            values = line._prepare_procurement_values()
-            product_qty = line.qty
+    #         values = line._prepare_procurement_values()
+    #         product_qty = line.qty
 
-            procurement_uom = line.product_id.uom_id
-            procurements.append(self.env['stock.rule'].Procurement(
-                line.product_id, product_qty, procurement_uom,
-                line.order_id.partner_id.property_stock_customer,
-                line.name, line.order_id.name, line.order_id.company_id, values))
-        if procurements:
-            self.env['stock.rule'].run(procurements)
+    #         procurement_uom = line.product_id.uom_id
+    #         procurements.append(self.env['stock.rule'].Procurement(
+    #             line.product_id, product_qty, procurement_uom,
+    #             line.order_id.partner_id.property_stock_customer,
+    #             line.name, line.order_id.name, line.order_id.company_id, values))
+    #     if procurements:
+    #         self.env['stock.rule'].run(procurements)
 
-        # This next block is currently needed only because the scheduler trigger is done by picking confirmation rather than stock.move confirmation
-        orders = self.mapped('order_id')
-        for order in orders:
-            pickings_to_confirm = order.picking_ids
-            if pickings_to_confirm:
-                # Trigger the Scheduler for Pickings
-                tracked_lines = order.lines.filtered(lambda l: l.product_id.tracking != 'none')
-                lines_by_tracked_product = groupby(sorted(tracked_lines, key=lambda l: l.product_id.id), key=lambda l: l.product_id.id)
-                pickings_to_confirm.action_confirm()
-                for product_id, lines in lines_by_tracked_product:
-                    lines = self.env['pos.order.line'].concat(*lines)
-                    moves = pickings_to_confirm.move_ids.filtered(lambda m: m.product_id.id == product_id)
-                    moves.move_line_ids.unlink()
-                    moves._add_mls_related_to_order(lines, are_qties_done=False)
-                    moves._recompute_state()
-        return True
+    #     # This next block is currently needed only because the scheduler trigger is done by picking confirmation rather than stock.move confirmation
+    #     orders = self.mapped('order_id')
+    #     for order in orders:
+    #         pickings_to_confirm = order.picking_ids
+    #         if pickings_to_confirm:
+    #             # Trigger the Scheduler for Pickings
+    #             tracked_lines = order.lines.filtered(lambda l: l.product_id.tracking != 'none')
+    #             lines_by_tracked_product = groupby(sorted(tracked_lines, key=lambda l: l.product_id.id), key=lambda l: l.product_id.id)
+    #             pickings_to_confirm.action_confirm()
+    #             for product_id, lines in lines_by_tracked_product:
+    #                 lines = self.env['pos.order.line'].concat(*lines)
+    #                 moves = pickings_to_confirm.move_ids.filtered(lambda m: m.product_id.id == product_id)
+    #                 moves.move_line_ids.unlink()
+    #                 moves._add_mls_related_to_order(lines, are_qties_done=False)
+    #                 moves._recompute_state()
+    #     return True
 
     def _is_product_storable_fifo_avco(self):
         self.ensure_one()
         return self.product_id.is_storable and self.product_id.cost_method in ['fifo', 'average']
 
-    def _compute_total_cost(self, stock_moves):
+    def _compute_total_cost(self, stock_moves=False):
         """
         Compute the total cost of the order lines.
         :param stock_moves: recordset of `stock.move`, used for fifo/avco lines
@@ -1789,13 +1790,13 @@ class PosOrderLine(models.Model):
         for line in self.filtered(lambda l: not l.is_total_cost_computed):
             product = line.product_id
             cost_currency = product.sudo().cost_currency_id
-            if line._is_product_storable_fifo_avco() and stock_moves:
-                moves = line._get_stock_moves_to_consider(stock_moves, product)
-                product_cost = moves._get_price_unit()
-                if (cost_currency.is_zero(product_cost) and line.order_id.shipping_date and line.refunded_orderline_id):
-                    product_cost = line.refunded_orderline_id.total_cost / line.refunded_orderline_id.qty
-            else:
-                product_cost = product.standard_price
+            # if line._is_product_storable_fifo_avco() and stock_moves:
+            #     moves = line._get_stock_moves_to_consider(stock_moves, product)
+            #     product_cost = moves._get_price_unit()
+            product_cost = product.standard_price
+            if (cost_currency.is_zero(product_cost) and line.order_id.shipping_date and line.refunded_orderline_id):
+                product_cost = line.refunded_orderline_id.total_cost / line.refunded_orderline_id.qty
+            product.qty_available -= line.qty
             line.total_cost = line.qty * cost_currency._convert(
                 from_amount=product_cost,
                 to_currency=line.currency_id,
@@ -1805,9 +1806,9 @@ class PosOrderLine(models.Model):
             )
             line.is_total_cost_computed = True
 
-    def _get_stock_moves_to_consider(self, stock_moves, product):
-        self.ensure_one()
-        return stock_moves.filtered(lambda ml: ml.product_id.id == product.id)
+    # def _get_stock_moves_to_consider(self, stock_moves, product):
+    #     self.ensure_one()
+    #     return stock_moves.filtered(lambda ml: ml.product_id.id == product.id)
 
     @api.depends('price_subtotal', 'total_cost')
     def _compute_margin(self):

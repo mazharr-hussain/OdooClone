@@ -14,18 +14,18 @@ import { ProductTemplateAccounting } from "./accounting/product_template_account
 export class ProductTemplate extends ProductTemplateAccounting {
     static pythonModel = "product.template";
 
-    isAllowOnlyOneLot() {
-        return this.tracking === "lot" || !this.uom_id || !this.uom_id.is_pos_groupable;
+    isAllowOnlyOneLot(){  //this.tracking === "lot" ||
+        return !this.uom_id || !this.uom_id.is_pos_groupable;
     }
 
-    isTracked() {
-        const pickingType = this.models["stock.picking.type"].readAll()[0];
+    // isTracked() {
+    //     const pickingType = this.models["stock.picking.type"].readAll()[0];
 
-        return (
-            ["serial", "lot"].includes(this.tracking) &&
-            (pickingType.use_create_lots || pickingType.use_existing_lots)
-        );
-    }
+    //     return (
+    //         ["serial", "lot"].includes(this.tracking) &&
+    //         (pickingType.use_create_lots || pickingType.use_existing_lots)
+    //     );
+    // }
 
     async _onScaleNotAvailable() {}
 
