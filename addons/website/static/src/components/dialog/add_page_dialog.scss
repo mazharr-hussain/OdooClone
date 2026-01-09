@@ -98,4 +98,8 @@
             }
         }
     }
+
+    .o_website_page_templates_pane .row.flex-row-reverse .o_page_template .o_page_template_preview iframe {
+        transform-origin: 100% 0;
+    }
 }
