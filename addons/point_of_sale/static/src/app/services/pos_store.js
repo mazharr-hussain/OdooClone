@@ -661,7 +661,7 @@ export class PosStore extends WithLazyGetterTrap {
         }
     }
 
-    async deleteOrders(orders, serverIds = [], ignoreChange = false) {
+    async deleteOrders(orders, serverIds = [], ignoreChange = false, opts = {}) {
         const ids = new Set();
         for (const order of orders) {
             if (order && (await this._onBeforeDeleteOrder(order))) {
@@ -702,7 +702,7 @@ export class PosStore extends WithLazyGetterTrap {
         }
 
         if (ids.size > 0) {
-            await this.data.call("pos.order", "cancel_order_from_pos", [Array.from(ids)]);
+            await this.data.call("pos.order", "cancel_order_from_pos", [Array.from(ids)], opts);
             return true;
         }
 
