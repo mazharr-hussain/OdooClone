@@ -319,7 +319,9 @@ export class EditMenuDialog extends Component {
                 };
                 this.state.rootMenu.children.push(newMenu);
                 // this.state.rootMenu.children.at(-1) to forces a rerender
-                this.map.set(newMenu.fields["id"], this.state.rootMenu.children.at(-1));
+                const menuThroughState = this.state.rootMenu.children.at(-1);
+                this.map.set(newMenu.fields["id"], menuThroughState);
+                checkUrlExists(url).then((exists) => (menuThroughState.page_not_found = !exists));
             },
         });
     }
@@ -334,6 +336,7 @@ export class EditMenuDialog extends Component {
                 menuToEdit.fields["name"] = name;
                 menuToEdit.fields["url"] = url || "#";
                 menuToEdit.page_not_found = pageNotFound;
+                checkUrlExists(url).then((exists) => (menuToEdit.page_not_found = !exists));
             },
         });
     }
