@@ -7,6 +7,7 @@
             tracking utilities will be fully integrated into a service.
         -->
         <div class="s_add_to_cart oe_website_sale" data-action="add_to_cart">
+<<<<<<< 81a41e2820350f02e263042776609c41dac7b80a:addons/website_sale/templates/snippets/s_add_to_cart.xml
             <!-- data-show-quantity is set to false since there's no easy way to compute it. -->
             <button
                 name="add_to_cart"
@@ -14,6 +15,11 @@
                 data-action="add_to_cart"
                 t-att-data-show-quantity="False"
             >
+||||||| 090c5a4d55e3fcd1b2840bc8afaed49efc8745d4:addons/website_sale/views/snippets/s_add_to_cart.xml
+            <button class="s_add_to_cart_btn disabled btn btn-secondary mb-2" data-action="add_to_cart">
+=======
+            <button type="button" class="s_add_to_cart_btn disabled btn btn-secondary mb-2" data-action="add_to_cart">
+>>>>>>> 027075e5138db1cf07cc8a4470e70e8e4bcacd34:addons/website_sale/views/snippets/s_add_to_cart.xml
                 <i class="fa fa-cart-plus me-2"/>Add to Cart
             </button>
         </div>
