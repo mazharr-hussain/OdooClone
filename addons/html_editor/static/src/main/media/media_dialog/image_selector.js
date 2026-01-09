@@ -47,7 +47,7 @@ export class ImageSelector extends FileSelector {
     static mediaExtraClasses = [
         "rounded-circle",
         "rounded",
-        "img-thumbnail",
+        "img-thumbnail", // TODO remove
         "shadow",
         "w-25",
         "w-50",

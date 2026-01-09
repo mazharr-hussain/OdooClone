@@ -1,27 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
 
-<t t-name="website.FontAwesomeOption">
-    <BuilderRow label.translate="Color">
-        <BuilderColorPicker styleAction="'color'"/>
-    </BuilderRow>
+<t t-inherit="html_builder.FontAwesomeOption" t-inherit-mode="extension">
+    <xpath expr="//BuilderRow[@label.translate=&quot;Background Color&quot;]" position="attributes">
+        <attribute name="t-if">state.showBackground</attribute>
+    </xpath>
+    <xpath expr="//BuilderRow[@label.translate=&quot;Size&quot;]" position="attributes">
+        <attribute name="t-if">state.showSize</attribute>
+    </xpath>
+    <xpath expr="//BorderConfigurator" position="attributes">
+        <attribute name="withRoundCorner">false</attribute>
+    </xpath>
+    <xpath expr="//BorderConfigurator" position="attributes">
+        <attribute name="t-if">state.showBorder</attribute>
+    </xpath>
+</t>
 
-    <BuilderRow label.translate="Background Color" t-if="state.showBackground">
-        <BuilderColorPicker styleAction="'background-color'"/>
+<t t-name="website.FontAwesomeStyleOption">
+    <BuilderRow label.translate="Style">
+        <BuilderButton icon="'fa-square'" classAction="'rounded'" title.translate="Shape: Rounded"/>
+        <BuilderButton icon="'fa-circle-o'" classAction="'rounded-circle'" title.translate="Shape: Circle"/>
+        <BuilderButton icon="'fa-sun-o'" classAction="'shadow'" title.translate="Shadow"/>
+        <BuilderButton icon="'fa-picture-o'" classAction="'img-thumbnail'" title.translate="Shape: Thumbnail"/>
     </BuilderRow>
-
-    <BuilderRow label.translate="Size" t-if="state.showSize">
-        <BuilderButtonGroup>
-            <BuilderButton action="'faResize'" actionParam="''" title.translate="Size 1x">1x</BuilderButton>
-            <BuilderButton action="'faResize'" actionParam="'fa-2x'" title.translate="Size 2x">2x</BuilderButton>
-            <BuilderButton action="'faResize'" actionParam="'fa-3x'" title.translate="Size 3x">3x</BuilderButton>
-            <BuilderButton action="'faResize'" actionParam="'fa-4x'" title.translate="Size 4x">4x</BuilderButton>
-            <BuilderButton action="'faResize'" actionParam="'fa-5x'" title.translate="Size 5x">5x</BuilderButton>
-        </BuilderButtonGroup>
-    </BuilderRow>
-
-    <!-- TODO: check if that (should?) work in mass mailing -->
-    <BorderConfigurator label.translate="Border" withRoundCorner="false" t-if="state.showBorder"/>
 </t>
 
 </templates>

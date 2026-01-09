@@ -4,30 +4,20 @@ import { Plugin } from "@html_editor/plugin";
 import { ImageToolOption } from "./image_tool_option";
 import { VideoSizeOption } from "./video_size_option";
 import { isImageCorsProtected } from "@html_editor/utils/image";
+import { ImageAndFaOption } from "./image_and_fa_option";
 import { withSequence } from "@html_editor/utils/resource";
 import {
     REPLACE_MEDIA,
     IMAGE_TOOL,
     ALIGNMENT_STYLE_PADDING,
 } from "@html_builder/utils/option_sequence";
-import {
-    ReplaceMediaOption,
-    searchSupportedParentLinkEl,
-    socialMediaElementsSelector,
-} from "./replace_media_option";
+import { ReplaceMediaOption, searchSupportedParentLinkEl } from "./replace_media_option";
 import { computeMaxDisplayWidth } from "@html_builder/plugins/image/image_format_option";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { selectElements } from "@html_editor/utils/dom_traversal";
 import { isCSSColor } from "@web/core/utils/colors";
 import { getCSSVariableValue, getHtmlStyle } from "@html_editor/utils/formatting";
-import { BaseOptionComponent } from "@html_builder/core/utils";
 
-export class ImageAndFaOption extends BaseOptionComponent {
-    static template = "html_builder.ImageAndFaOption";
-    static selector = "span.fa, i.fa, img";
-    static exclude = `[data-oe-type='image'] > img, [data-oe-xpath], ${socialMediaElementsSelector}`;
-    static name = "imageAndFaOption";
-}
 class ImageToolOptionPlugin extends Plugin {
     static id = "imageToolOption";
     static dependencies = [

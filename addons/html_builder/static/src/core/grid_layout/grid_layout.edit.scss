@@ -65,3 +65,17 @@
         pointer-events: none;
     }
 }
+
+.o_grid_item_image {
+    &:has(> img[data-shape]) {
+        display: flex !important;
+        align-items: center;
+    }
+    // Show geo_round_circle images with auto size
+    img[data-shape$="geo_round_circle"] {
+        width: auto !important;
+        height: auto !important;
+        max-width: 100%;
+        max-height: 100%;
+    }
+}

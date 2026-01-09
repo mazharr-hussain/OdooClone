@@ -19,6 +19,7 @@ import {
 import { _t } from "@web/core/l10n/translation";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { getMimetype } from "@html_editor/utils/image";
+import { CSS_SHORTHANDS } from "@html_builder/utils/utils_css";
 
 /**
  * @typedef {((dataset: DOMStringMap) => string)[]} default_shape_handlers
@@ -53,6 +54,7 @@ export class ImageShapeOptionPlugin extends Plugin {
     static dependencies = ["history", "userCommand", "imagePostProcess", "imageToolOption"];
     static shared = [
         "getImageShapeGroups",
+        "getImageShapeClass",
         "isTransformableShape",
         "isTechnicalShape",
         "isAnimableShape",
@@ -70,6 +72,12 @@ export class ImageShapeOptionPlugin extends Plugin {
             SetImageShapeSpeedAction,
             ToggleImageShapeRatioAction,
         },
+        on_snippet_dropped_handlers: async ({ snippetEl }) => {
+            this.syncImageShapes(snippetEl);
+        },
+        on_replaced_media_handlers: ({ newMediaEl }) => {
+            this.syncImageShapes(newMediaEl);
+        },
         process_image_warmup_handlers: this.processImageWarmup.bind(this),
         process_image_post_handlers: this.processImagePost.bind(this),
         hover_effect_allowed_predicates: (el) => this.canHaveHoverEffect(el),
@@ -77,10 +85,55 @@ export class ImageShapeOptionPlugin extends Plugin {
     setup() {
         this.shapeSvgTextCache = {};
         this.imageShapes = this.makeImageShapes();
+        this.imageShapesWithClass = this.getImageShapesWithClass();
+
         // Compatibility with old shapes.
         for (const shapeId of Object.keys(this.imageShapes)) {
             const oldShapeId = shapeId.replace("html_builder", "web_editor");
             this.imageShapes[oldShapeId] = this.imageShapes[shapeId];
+        }
+        this.syncImageShapes(this.editable);
+    }
+    /**
+     * Sync image elements with appropriate shape id.
+     *
+     * Ensures each image has a consistent relationship between its `data-shape`
+     * attribute and the CSS classes defined in `imageShapeClass`.
+     *
+     * - Images already having classes matching with an `imageShapeClass`, the
+     *   corresponding shape is assigned to the image automatically.
+     * - Update the image’s classes when its shape defines an `imageShapeClass`,
+     *   adding any missing classes to keep the DOM consistent.
+     */
+    syncImageShapes(element) {
+        const imageEls = element.tagName === "IMG" ? [element] : element.querySelectorAll("img");
+
+        for (const imgEl of imageEls) {
+            const shape = imgEl.dataset.shape;
+
+            // Assign shape if image classes already match a known
+            // imageShapeClass
+            if (!shape) {
+                for (const [shapeName, shapeDef] of Object.entries(this.imageShapesWithClass)) {
+                    const hasAllClasses = shapeDef.every((cls) => imgEl.classList.contains(cls));
+
+                    if (hasAllClasses) {
+                        imgEl.dataset.shape = shapeName;
+                        break;
+                    }
+                }
+            } else {
+                // Update image’s class list as the shape may now define or has
+                // updated imageShapeClass
+                const shapeDef = this.imageShapesWithClass[shape];
+                if (shapeDef) {
+                    shapeDef.forEach((cls) => {
+                        if (!imgEl.classList.contains(cls)) {
+                            imgEl.classList.add(cls);
+                        }
+                    });
+                }
+            }
         }
     }
     async canHaveHoverEffect(imgEl) {
@@ -137,6 +190,23 @@ export class ImageShapeOptionPlugin extends Plugin {
             return;
         }
         const isNewShape = previousShapeId !== shapeId;
+
+        if (isNewShape && !("aspectRatio" in newDataset)) {
+            const data = getImageTransformationData({ ...img.dataset, ...newDataset });
+
+            // The togglable ratio is squared by default.
+            const shouldBeSquared =
+                this.imageShapes[shapeId].togglableRatio && !img.dataset.aspectRatio;
+            if (shouldBeSquared && !shouldPreventGifTransformation(data)) {
+                newDataset.aspectRatio = "1/1";
+            }
+        }
+        // Skip SVG conversion when no hover effect is applied and the shape is
+        // already defined through CSS classes.
+        if (!combinedDataset.hoverEffect && this.getImageShapeClass(shapeId)) {
+            return { newDataset };
+        }
+
         const shapeSvgText = await this.getShapeSvgText(shapeId);
 
         // Get colors.
@@ -168,17 +238,6 @@ export class ImageShapeOptionPlugin extends Plugin {
         const svgAspectRatio =
             parseInt(svg.getAttribute("width")) / parseInt(svg.getAttribute("height"));
         const imgAspectRatio = svg.dataset.imgAspectRatio;
-
-        if (isNewShape && !("aspectRatio" in newDataset)) {
-            const data = getImageTransformationData({ ...img.dataset, ...newDataset });
-
-            // The togglable ratio is squared by default.
-            const shouldBeSquared =
-                this.imageShapes[shapeId].togglableRatio && !img.dataset.aspectRatio;
-            if (shouldBeSquared && !shouldPreventGifTransformation(data)) {
-                newDataset.aspectRatio = "1/1";
-            }
-        }
 
         /**
          * @param {HTMLCanvasElement} canvas
@@ -364,7 +423,7 @@ export class ImageShapeOptionPlugin extends Plugin {
     }
     applyShapeColors(editingElement, newColors) {}
     isTransformableShape(shapeId) {
-        if (!shapeId) {
+        if (!shapeId || !!this.getImageShapeClass(shapeId)) {
             return false;
         }
         const canTransform = this.imageShapes[shapeId].transform;
@@ -376,6 +435,12 @@ export class ImageShapeOptionPlugin extends Plugin {
         }
         return this.imageShapes[shapeId].isTechnical;
     }
+    getImageShapeClass(shapeId) {
+        if (!shapeId) {
+            return "";
+        }
+        return this.imageShapesWithClass[shapeId];
+    }
     getShapeLabel(shapeId) {
         if (!shapeId) {
             return _t("None");
@@ -383,7 +448,7 @@ export class ImageShapeOptionPlugin extends Plugin {
         return this.imageShapes[shapeId].selectLabel || _t("None");
     }
     isAnimableShape(shape) {
-        if (!shape) {
+        if (!shape || !!this.getImageShapeClass(shape)) {
             return false;
         }
         return this.imageShapes[shape].animated;
@@ -407,6 +472,25 @@ export class ImageShapeOptionPlugin extends Plugin {
             .flat();
         return Object.fromEntries(entries);
     }
+    /**
+     * Get all image shapes that define an `imageShapeClass`.
+     *
+     * @returns {Object} Mapping of shape names to their corresponding CSS class
+     *                   definitions.
+     */
+    getImageShapesWithClass() {
+        const imageShapesWithClass = {};
+        for (const [shapeName, shapeDef] of Object.entries(this.imageShapes)) {
+            if (!shapeDef.imageShapeClass) {
+                continue;
+            }
+            imageShapesWithClass[shapeName] = shapeDef.imageShapeClass
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+        }
+        return imageShapesWithClass;
+    }
     getDefaultShapeId(dataset) {
         for (const fn of this.getResource("default_shape_handlers")) {
             const shapeId = fn(dataset);
@@ -420,7 +504,7 @@ export class ImageShapeOptionPlugin extends Plugin {
 export class SetImageShapeAction extends BuilderAction {
     static id = "setImageShape";
     static dependencies = ["imageShapeOption"];
-    async load({ editingElement: img, value: shapeId }) {
+    async load({ editingElement: imgEl, value: shapeId }) {
         const params = { shape: shapeId };
         // A crop is applied to the image at the same time as certain shapes,
         // which is why we reset the crop here or when the shape is removed.
@@ -429,18 +513,53 @@ export class SetImageShapeAction extends BuilderAction {
         // only a 'data-aspect-ratio'.
         if (
             !shapeId &&
-            img.dataset.aspectRatio &&
-            !cropperDataFields.some((field) => field in img.dataset)
+            imgEl.dataset.aspectRatio &&
+            !cropperDataFields.some((field) => field in imgEl.dataset)
         ) {
             params["aspectRatio"] = undefined;
         }
         // todo nby: re-read the old option method `setImgShape` and be sure all the logic is in there
-        return this.dependencies.imageShapeOption.loadShape(img, params);
+        return this.dependencies.imageShapeOption.loadShape(imgEl, params);
     }
-    apply({ editingElement: img, loadResult: updateImageAttributes }) {
+    apply({
+        editingElement: imgEl,
+        loadResult: updateImageAttributes,
+        params: { mainParam: imageShapeClass },
+    }) {
+        // Remove previously applied shape classes
+        if (imgEl.dataset.shape) {
+            const shapeClass = this.dependencies.imageShapeOption.getImageShapeClass(
+                imgEl.dataset.shape
+            );
+            if (shapeClass) {
+                shapeClass.forEach((cls) => imgEl.classList.remove(cls));
+            }
+        }
+
         updateImageAttributes();
-        const imgFilename = img.dataset.originalSrc.split("/").pop().split(".")[0];
-        img.dataset.fileName = `${imgFilename}.svg`;
+
+        // Add shape classes to the image
+        if (imageShapeClass) {
+            const classes = imageShapeClass.trim().split(/\s+/).filter(Boolean);
+            imgEl.classList.add(...classes);
+            // Since most shape classes apply styles using `border-radius`, we
+            // need to reset any previously applied `border-radius` to prevent
+            // conflicts when applying a new shape.
+            for (const borderRadiusVar of CSS_SHORTHANDS["--box-border-radius"]) {
+                imgEl.style.removeProperty(borderRadiusVar);
+            }
+        }
+        // Extract filename and extension from the `originalSrc`.
+        const fullName = imgEl.dataset.originalSrc.split("/").pop();
+        if (fullName) {
+            const parts = fullName.split(".");
+            const fileExtension = parts.pop();
+            const fileName = parts.join(".");
+
+            imgEl.dataset.fileName = imageShapeClass
+                ? `${fileName}.${fileExtension}`
+                : `${fileName}.svg`;
+        }
     }
     isApplied({ editingElement: img, value }) {
         const datasetShape = img.dataset.shape;
@@ -452,6 +571,7 @@ export class SetImageShapeAction extends BuilderAction {
         return currentShape === value;
     }
 }
+
 export class SetImgShapeColorAction extends BuilderAction {
     static id = "setImgShapeColor";
     static dependencies = ["imageShapeOption", "imageToolOption"];
