@@ -130,7 +130,10 @@ const websiteSlidesService = {
             async fetchQuiz(force = false) {
                 const quiz = quizCache[data.slide.id];
                 if (quiz && !force) {
-                    Object.assign(data.quiz, quiz);
+                    Object.assign(data.quiz, {
+                        ...quiz,
+                        descriptionSafe: quiz.descriptionSafe ? markup(quiz.descriptionSafe) : "",
+                    });
                 } else {
                     const quizData = await rpc("/slides/slide/quiz/get", {
                         slide_id: data.slide.id,
