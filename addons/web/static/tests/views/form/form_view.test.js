@@ -281,7 +281,7 @@ test(`[Offline] form switches to readonly in offline mode`, async () => {
     expect(`.o_field_float[name="float_field"] input`).toHaveCount(1);
     expect(`.o_field_x2many_list_row_add`).toHaveCount(1);
 
-    getService("offline").status.offline = true;
+    getService("offline").setOfflineStatus(true);
     await animationFrame();
     expect(`.o_field_char[name="foo"] input`).toHaveCount(0);
     expect(`.o_field_boolean[name="bar"] .o-checkbox input`).toHaveAttribute("disabled");
@@ -289,7 +289,7 @@ test(`[Offline] form switches to readonly in offline mode`, async () => {
     expect(`.o_field_float[name="float_field"] input`).toHaveCount(0);
     expect(`.o_field_x2many_list_row_add`).toHaveCount(0);
 
-    getService("offline").status.offline = false;
+    getService("offline").setOfflineStatus(false);
     await animationFrame();
     expect(`.o_field_char[name="foo"] input`).toHaveCount(1);
     expect(`.o_field_boolean[name="bar"] .o-checkbox input`).not.toHaveAttribute("disabled");
@@ -344,7 +344,7 @@ test(`[Offline] save a form view offline (click save icon)`, async () => {
     expect.verifySteps(["web_save"]);
 
     offline = false;
-    getService("offline").status.offline = false;
+    getService("offline").setOfflineStatus(false);
     await animationFrame();
     expect(".o_form_renderer").toHaveClass("o_form_editable");
     await contains(".o_form_button_save").click();
@@ -402,7 +402,7 @@ test(`[Offline] save a form view offline (autosave when leaving)`, async () => {
     expect.verifySteps(["web_save"]);
 
     offline = false;
-    getService("offline").status.offline = false;
+    getService("offline").setOfflineStatus(false);
     await animationFrame();
     expect(".o_form_renderer").toHaveClass("o_form_editable");
 

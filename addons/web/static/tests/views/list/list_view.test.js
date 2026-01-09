@@ -565,7 +565,7 @@ test(`[Offline] editable list`, async () => {
     await contains(`.o_data_cell`).click();
     expect(`tbody tr.o_selected_row`).toHaveCount(1, { message: "should have editable row" });
 
-    getService("offline").status.offline = true;
+    getService("offline").setOfflineStatus(true);
     await animationFrame();
     expect(`.o_searchview`).toHaveCount(0);
     await contains(`.o_data_cell`).click();
@@ -594,11 +594,11 @@ test(`[Offline] list with priority widget`, async () => {
 
     expect(".o_field_widget[name=priority] .o_priority_star").not.toHaveClass("o_disabled");
 
-    getService("offline").status.offline = true;
+    getService("offline").setOfflineStatus(true);
     await animationFrame();
     expect(".o_field_widget[name=priority] .o_priority_star").toHaveClass("o_disabled");
 
-    getService("offline").status.offline = false;
+    getService("offline").setOfflineStatus(false);
     await animationFrame();
     expect(".o_field_widget[name=priority] .o_priority_star").not.toHaveClass("o_disabled");
 });
