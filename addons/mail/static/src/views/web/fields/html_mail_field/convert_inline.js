@@ -298,6 +298,26 @@ export function bootstrapToTable(element) {
                 (column) => column.className && column.className.match(RE_COL_MATCH)
             );
 
+            // Find the first responsive class
+            const responsiveColumnClass = bootstrapColumns
+                .flatMap((col) => [...col.classList])
+                .find((cls) => /col-(sm|md|lg|xl|xxl)-/.test(cls))
+                ?.match(/col-(sm|md|lg|xl|xxl)-/)[1];
+
+            if (responsiveColumnClass) {
+                const prefix = `col-${responsiveColumnClass}-`;
+                bootstrapColumns.forEach((col) => {
+                    const toRemove = [...col.classList].filter((cls) =>
+                        /^col(-\d+|auto)?$/.test(cls)
+                    );
+                    col.classList.remove(...toRemove);
+
+                    if (![...col.classList].some((c) => c.startsWith(prefix))) {
+                        col.classList.add(`${prefix}12`);
+                    }
+                });
+            }
+
             // 1. Replace generic "col" classes with specific "col-n", computed
             //    by sharing the available space between them.
             const flexColumns = bootstrapColumns.filter(
