@@ -361,6 +361,7 @@ class ProductTemplate(models.Model):
             'price_without_tax': taxes['total_excluded'] / quantity if quantity else 0,
             'price_with_tax': taxes['total_included'] / quantity if quantity else 0,
             'tax_details': list(grouped_taxes.values()),
+            'taxes': tax_to_use.read(['name']),
         }
 
         # Pricelists

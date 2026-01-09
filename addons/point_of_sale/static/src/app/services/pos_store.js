@@ -1584,6 +1584,7 @@ export class PosStore extends WithLazyGetterTrap {
         ]);
 
         const priceWithoutTax = productInfo["all_prices"]["price_without_tax"];
+        const priceWithTax = productInfo["all_prices"]["price_with_tax"];
         const margin = priceWithoutTax - productTemplate.standard_price;
         const orderPriceWithoutTax = order.priceExcl;
         const orderCost = order.getTotalCost();
@@ -1594,10 +1595,8 @@ export class PosStore extends WithLazyGetterTrap {
         const orderPriceWithTaxCurrency = this.env.utils.formatCurrency(
             order.prices.taxDetails.order_sign * order.prices.taxDetails.total_amount_currency
         );
-        const taxAmount = this.env.utils.formatCurrency(
-            productInfo.all_prices.tax_details[0]?.amount || 0
-        );
-        const taxName = productInfo.all_prices.tax_details[0]?.name || "";
+        const taxAmount = this.env.utils.formatCurrency(priceWithTax - priceWithoutTax);
+        const taxName = productInfo.all_prices.taxes?.map((t) => t.name)?.join(", ");
 
         const costCurrency = this.env.utils.formatCurrency(productTemplate.standard_price);
         const marginCurrency = this.env.utils.formatCurrency(margin);
