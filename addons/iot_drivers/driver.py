@@ -52,14 +52,21 @@ class Driver(Thread):
             return
 
         action = data.get('action', '')
+<<<<<<< 9501f8f97c8ff923eae52ece9b9390706fea63fe
         session_id = data.get('session_id')
         if session_id:
             self.data["owner"] = session_id
+||||||| 712cd806c38e193acdb966e4d3b339ab780f158e
+
+=======
+
+        base_response = {'action_args': {**data}, 'session_id': data.get('session_id')}
+>>>>>>> 8f4f05280f7be324c3fa605044c85333be886900
         try:
-            response = {'status': 'success', 'result': self._actions[action](data), 'action_args': {**data}}
+            response = {'status': 'success', 'result': self._actions[action](data), **base_response}
         except Exception as e:
             _logger.exception("Error while executing action %s with params %s", action, data)
-            response = {'status': 'error', 'result': str(e), 'action_args': {**data}}
+            response = {'status': 'error', 'result': str(e), **base_response}
 
         # Make response available to /event route or websocket
         # printers and payment terminals handle their own events (low on paper, waiting for card, etc.)
