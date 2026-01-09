@@ -1,16 +1,22 @@
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { useSelfOrder } from "@pos_self_order/app/services/self_order_service";
 import { rpc } from "@web/core/network/rpc";
+import { useService } from "@web/core/utils/hooks";
 import { isValidEmail } from "@point_of_sale/utils";
+import { _t } from "@web/core/l10n/translation";
 
 const { DateTime } = luxon;
+
 export class PresetInfoPopup extends Component {
     static template = "pos_self_order.PresetInfoPopup";
     static props = { callback: Function };
 
     setup() {
+        this.ui = useService("ui");
         this.selfOrder = useSelfOrder();
         this.state = useState({
+            step: "slotSelection",
+            selectedDate: null,
             selectedSlot: null,
             selectedPartnerId: null,
             name: "",
@@ -24,8 +30,76 @@ export class PresetInfoPopup extends Component {
         });
 
         onWillStart(async () => {
-            await this.selfOrder.syncPresetSlotAvaibility(this.preset);
+            if (this.preset.needsSlot) {
+                await this.selfOrder.syncPresetSlotAvaibility(this.preset);
+                const avail = this.preset.availabilities;
+                const todayStr = DateTime.now().toFormat("yyyy-MM-dd");
+                const hasSlots = (d) => avail[d] && Object.keys(avail[d]).length > 0;
+
+                if (hasSlots(todayStr)) {
+                    this.state.selectedDate = todayStr;
+                } else {
+                    const firstWithSlots = Object.keys(avail).find(hasSlots);
+                    if (firstWithSlots) {
+                        this.state.selectedDate = firstWithSlots;
+                    }
+                }
+            } else {
+                this.state.step = "infoSubmission";
+            }
         });
+    }
+
+    get needsInfo() {
+        const p = this.preset;
+        return p.needsEmail || p.needsName || p.needsPartner;
+    }
+
+    get validSlotStep() {
+        return (
+            !this.preset.needsSlot ||
+            (DateTime.fromFormat(this.state.selectedDate || "", "yyyy-MM-dd").isValid &&
+                this.state.selectedSlot)
+        );
+    }
+
+    get validInfoStep() {
+        const partnerInfo =
+            this.state.name &&
+            this.state.phone &&
+            this.state.street &&
+            this.state.city &&
+            this.state.countryId &&
+            (this.state.stateId || !this.states.length) &&
+            this.state.zip;
+
+        return (
+            (!this.preset.needsName || this.state.name) &&
+            (!this.preset.needsEmail || isValidEmail(this.state.email)) &&
+            (!this.preset.needsPartner || partnerInfo)
+        );
+    }
+
+    onSlotSubmit() {
+        if (!this.validSlotStep) {
+            return;
+        }
+        if (this.needsInfo) {
+            this.state.step = "infoSubmission";
+        } else {
+            this.setInformations();
+        }
+    }
+
+    onInfoSubmit() {
+        if (!this.validInfoStep) {
+            return;
+        }
+        this.setInformations();
+    }
+
+    backToSlots() {
+        this.state.step = "slotSelection";
     }
 
     async setInformations() {
@@ -121,5 +195,72 @@ export class PresetInfoPopup extends Component {
     formatDate(date) {
         const dateObj = DateTime.fromFormat(date, "yyyy-MM-dd");
         return this.preset.formatDate(dateObj);
+    }
+
+    shortFormatDate(date) {
+        const dateObj = DateTime.fromFormat(date, "yyyy-MM-dd");
+        return dateObj.toFormat("MM/dd");
+    }
+
+    getSlotsForDate(preset, date) {
+        const slots = Object.values(preset.availabilities[date]);
+        return slots.reduce((acc, slot) => {
+            if (!acc[slot.periode]) {
+                acc[slot.periode] = [];
+            }
+
+            acc[slot.periode].push(slot);
+            return acc;
+        }, {});
+    }
+
+    getPeriodName(period) {
+        const periodNames = {
+            morning: _t("Morning"),
+            lunch: _t("Lunch"),
+            afternoon: _t("Afternoon"),
+        };
+
+        return periodNames[period];
+    }
+
+    get selectedDateLabel() {
+        if (!this.state.selectedSlot) {
+            return "";
+        }
+        const dt = DateTime.fromSQL(this.state.selectedSlot);
+        return this.formatDate(dt.toFormat("yyyy-MM-dd"));
+    }
+
+    get selectedTimeLabel() {
+        if (!this.state.selectedSlot) {
+            return "";
+        }
+        return DateTime.fromSQL(this.state.selectedSlot).toFormat("HH:mm");
+    }
+
+    get selectedSlotText() {
+        if (!this.state.selectedSlot) {
+            return "";
+        }
+        const dt = DateTime.fromSQL(this.state.selectedSlot);
+        const date = this.formatDate(dt.toFormat("yyyy-MM-dd"));
+        const time = dt.toFormat("HH:mm");
+        return `${date} at ${time}`;
+    }
+
+    selectDate(dateSlot) {
+        this.state.selectedDate = dateSlot[0];
+    }
+
+    isToday(slot) {
+        return this.shortFormatDate(slot[0]) === this.shortFormatDate(DateTime.now().toISODate());
+    }
+
+    isTomorrow(slot) {
+        return (
+            this.shortFormatDate(slot[0]) ===
+            this.shortFormatDate(DateTime.now().plus({ days: 1 }).toISODate())
+        );
     }
 }

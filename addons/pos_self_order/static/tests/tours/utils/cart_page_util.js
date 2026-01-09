@@ -138,15 +138,42 @@ export function cancelOrder() {
     ];
 }
 
+export function clickBtnFirstDayForSlotManagement() {
+    return {
+        content: "Select first day for slot management",
+        trigger: "button.btn.btn-primary:contains('Today')",
+        run: "click",
+    };
+}
+
+export function clickFirstSlotRadioForSlotManagement() {
+    return {
+        content: "Select first available radio slot for slot management",
+        trigger: "input.form-check-input[type='radio']:visible",
+        run: "click",
+    };
+}
+
 export function checkSlotUnavailable(slotValue) {
     return {
         content: `Check that the first available slot is not ${slotValue}`,
-        trigger: ".slot-select",
+        trigger: "input.form-check-input[type='radio']",
         run: () => {
-            const select = document.querySelector(".slot-select");
-            // select[0] and select[1] are header values
-            if (select[2].innerText === slotValue) {
-                throw new Error(`${slotValue} should not be available`);
+            const selects = document.querySelectorAll("input.form-check-input[type='radio']");
+            for (const select of selects) {
+                // Check if the element is visible (not hidden)
+                const isVisible =
+                    select.offsetParent !== null &&
+                    select.offsetHeight > 0 &&
+                    select.offsetWidth > 0;
+
+                if (
+                    isVisible &&
+                    select.nextElementSibling &&
+                    select.nextElementSibling.innerText === slotValue
+                ) {
+                    throw new Error(`${slotValue} should not be available`);
+                }
             }
         },
     };

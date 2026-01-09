@@ -1,106 +1,214 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
-    <t t-name="pos_self_order.PresetInfoPopup">
-        <div class="position-absolute bg-dark bg-opacity-25 w-100 h-100 fixed-top" />
-        <div class="select_popup_preset_info position-absolute fixed-bottom d-flex flex-column justify-content-between w-100 p-4 bg-white shadow-lg">
-            <div class="d-flex justify-content-between align-items-center px-2 mt-2 mb-4">
-                <h2 class="mb-0">We need more info</h2>
-                <button class="btn-close" aria-label="close" t-on-click="close"/>
-            </div>
-            <div class="d-flex flex-column gap-3">
-                <select t-if="preset.needsSlot" class="slot-select form-select form-select-lg" t-model="state.selectedSlot">
-                    <option value="">
-                        Choose your time
-                    </option>
-                    <t t-foreach="slots" t-as="slot" t-key="slot_index">
-                        <option t-att-value="slot[0]" t-esc="formatDate(slot[0])" disabled="1" />
-                        <option t-foreach="Object.values(slot[1])"
-                            t-as="s" t-key="s_index"
-                            t-if="!s.isFull"
-                            t-att-value="s.datetime.toFormat('yyyy-MM-dd HH:mm:ss')"
-                            t-esc="s.datetime.toFormat('HH:mm')" />
+<t t-name="pos_self_order.PresetInfoPopup">
+        <!-- Backdrop -->
+        <div class="position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-25 background"/>
+        <div class="modal-dialog position-absolute w-100 h-100 d-flex align-items-end align-items-md-center justify-content-md-center foreground">
+            <div class="select_popup_preset_info flex-column w-sm-100 w-md-75 bg-white shadow-lg rounded-4 p-4 overflow-auto pe-auto">
+                <div t-if="state.step === 'slotSelection'" class="w-100 step-panel">
+                    <div class="d-flex justify-content-between align-items-center mb-3 mt-4">
+                        <h2 class="mb-0">Choose your time</h2>
+                    </div>
+                    <div class="row g-2">
+                        <div t-if="preset.needsSlot" class="d-flex w-100 gap-2 mt-2 flex-nowrap overflow-auto no-scrollbar flex-md-wrap overflow-md-visible pe-2">
+                            <button class="btn py-2 d-flex flex-column align-items-center text-center"
+                                t-foreach="slots" t-as="slot" t-key="slot_index"
+                                t-att-class="{
+                                    'o_colorlist_item_color_transparent_6': !slots.length,
+                                    'btn-primary': state.selectedDate === slot[0],
+                                    'btn-secondary opacity-50': state.selectedDate and state.selectedDate !== slot[0]
+                                }"
+                                t-on-click="() => this.selectDate(slot)">
+                                <t t-if="this.isToday(slot)">
+                                    <span class="fw-bold">Today</span>
+                                    <small><t t-esc="shortFormatDate(slot[0])"/></small>
+                                </t>
+                                <t t-elif="this.isTomorrow(slot)">
+                                    <span class="fw-bold">Tomorrow</span>
+                                    <small><t t-esc="shortFormatDate(slot[0])"/></small>
+                                </t>
+                                <t t-else="">
+                                    <span class="d-block min-h-75rem"/>
+                                    <t t-esc="shortFormatDate(slot[0])"/>
+                                </t>
+                            </button>
+                        </div>
+
+                        <!-- Tablet and desktop version -->
+                        <div t-if="!ui.isSmall" class="w-100 mt-3">
+                            <div t-foreach="Object.keys(preset.availabilities)" t-as="slot" t-key="slot_index" class="row">
+                                <t t-set="slotByPeriod" t-value="Object.entries(this.getSlotsForDate(preset, slot))"/>
+                                <div t-foreach="slotByPeriod"
+                                    t-as="entries"
+                                    t-key="entries[0]"
+                                    t-att-class="{'d-none': state.selectedDate !== slot}"
+                                    t-attf-class="{{`col-${12 / slotByPeriod.length}`}}">
+                                    <div class="fw-bold fs-3 mb-2">
+                                        <span t-esc="this.getPeriodName(entries[0])"/>
+                                    </div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        <button type="button" t-foreach="entries[1]"
+                                            t-as="slot"
+                                            t-key="slot_index"
+                                            t-attf-class="{{ state.selectedSlot === slot.datetime.toFormat('yyyy-MM-dd HH:mm:ss') ? 'btn-primary' : 'btn-secondary' }}"
+                                            t-on-click="() => state.selectedSlot = slot.datetime.toFormat('yyyy-MM-dd HH:mm:ss')"
+                                            class="btn preset-slot-button">
+                                                <span t-esc="slot.datetime.toFormat('HH:mm')" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Mobile version -->
+                        <div t-else="" class="w-100 mt-3">
+                            <div t-foreach="Object.keys(preset.availabilities)" t-as="slot" t-key="slot_index" class="row">
+                                <t t-set="slotByPeriod" t-value="Object.entries(this.getSlotsForDate(preset, slot))"/>
+                                <div class="slots-container overflow-auto">
+                                    <div t-foreach="slotByPeriod"
+                                        t-as="entries"
+                                        t-key="entries[0]"
+                                        t-att-class="{'d-none': state.selectedDate !== slot}"
+                                        t-attf-class="col-12">
+                                        <span t-esc="this.getPeriodName(entries[0])" class="fw-bold fs-3"/>
+                                        <ul class="mb-3 ps-0">
+                                            <li t-foreach="entries[1]"
+                                                t-as="s"
+                                                t-key="s.id || s.datetime.toMillis()" >
+                                                <label class="d-flex justify-content-between align-items-center gap-2 py-1">
+                                                    <span t-esc="s.datetime.toFormat('HH:mm')"/>
+                                                    <input class="form-check-input fs-2 me-5"
+                                                        type="radio"
+                                                        t-att-name="'slot-' + (state.selectedDate || 'unknown')"
+                                                        t-att-checked="state.selectedSlot === s.datetime.toFormat('yyyy-MM-dd HH:mm:ss')"
+                                                        t-on-change="() => (state.selectedSlot = s.datetime.toFormat('yyyy-MM-dd HH:mm:ss'))"/>
+                                                </label>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div t-if="state.selectedDate === slot and Object.values(preset.availabilities[slot]).length === 0" class="w-100 mt-2">
+                                    <div class="alert alert-warning" role="alert">
+                                        No slot available for this day
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex w-100 flex-wrap gap-2 mt-2 justify-content-end">
+                        <button type="button" t-on-click="close" class="btn btn-secondary py-3 mt-4">
+                            <t>Discard</t>
+                        </button>
+                        <button type="submit"
+                                class="btn btn-primary py-3 mt-4"
+                                t-att-disabled="!validSlotStep"
+                                t-on-click = "onSlotSubmit">
+                            Continue
+                        </button>
+                    </div>
+                </div>
+                <div t-if="state.step === 'infoSubmission' and needsInfo" class="w-100 step-panel">
+
+                    <t t-if="preset.needsSlot and state.selectedSlot">
+                        <div class="d-flex align-items-center gap-2">
+                            <h2 t-if="selectedSlotText" class="fw-normal" t-esc="selectedSlotText"/>
+                        </div>
                     </t>
-                </select>
-                <select t-if="preset.needsPartner and existingPartners.length"
-                    class="partner-select form-select form-select-lg"
-                    t-on-change="selectExistingPartner"
-                    t-model="state.selectedPartnerId">
-                    <option value="">
-                        Select your address
-                    </option>
-                    <t t-foreach="existingPartners" t-as="partner" t-key="partner.id">
-                        <option t-att-value="partner.id" t-esc="partner.name + ' ' + partner.pos_contact_address" />
-                    </t>
-                </select>
-                <input t-if="preset.needsName || preset.needsPartner"
-                    type="text"
-                    class="form-control form-control-lg"
-                    placeholder="Name"
-                    t-model="state.name"
-                    t-att-disabled="partnerIsSelected" />
-                <input t-if="preset.needsEmail || preset.needsPartner"
-                    type="text"
-                    class="form-control form-control-lg"
-                    placeholder="Email"
-                    t-model="state.email"
-                    t-att-disabled="partnerIsSelected" />
-                <t t-if="preset.needsPartner">
-                    <input type="text"
-                        class="form-control form-control-lg"
-                        placeholder="Phone"
-                        t-model="state.phone"
-                        t-att-disabled="partnerIsSelected"/>
-                    <select class="partner-select form-select form-select-lg" t-model="state.countryId" t-att-disabled="partnerIsSelected">
+
+                    <div class="d-flex justify-content-between align-items-center mb-3 mt-4">
+                        <h2 class="mb-0">We need more info</h2>
+                    </div>
+
+                    <select t-if="preset.needsPartner and existingPartners.length and !selfOrder.kioskMode"
+                        class="partner-select form-select form-select-lg mb-2"
+                        t-on-change="selectExistingPartner"
+                        t-model="state.selectedPartnerId">
                         <option value="">
-                            Select a country
+                            Select your address
                         </option>
-                        <t t-foreach="this.countries" t-as="country" t-key="country.id">
-                            <option t-att-value="country.id" t-esc="country.name" />
+                        <t t-foreach="existingPartners" t-as="partner" t-key="partner.id">
+                            <option t-att-value="partner.id" t-esc="partner.name + ' ' + partner.pos_contact_address" />
                         </t>
                     </select>
-                    <div class="d-flex gap-3">
+
+                    <input t-if="preset.needsName || preset.needsPartner"
+                        type="text"
+                        class="form-control form-control-lg mb-2"
+                        placeholder="Name"
+                        t-model="state.name"
+                        t-att-disabled="partnerIsSelected" />
+
+                    <input t-if="preset.needsEmail"
+                        type="text"
+                        class="form-control form-control-lg mb-2"
+                        placeholder="Email"
+                        t-model="state.email"
+                        t-att-disabled="partnerIsSelected" />
+
+                    <t t-if="preset.needsPartner">
                         <input type="text"
-                            class="form-control form-control-lg w-75"
-                            placeholder="Street and Number"
-                            t-model="state.street"
+                            class="form-control form-control-lg mb-2"
+                            placeholder="Phone"
+                            t-model="state.phone"
                             t-att-disabled="partnerIsSelected"/>
-                        <input
-                            type="text"
-                            class="form-control form-control-lg w-25"
-                            placeholder="Zip"
-                            t-model="state.zip"
-                            t-att-disabled="partnerIsSelected"/>
-                    </div>
-                    <div class="d-flex gap-3">
-                        <t t-set="availableState" t-value="this.states" />
-                        <select t-if="availableState.length" class="partner-select form-select form-select-lg" t-model="state.stateId" t-att-disabled="partnerIsSelected">
+
+                        <select class="partner-select form-select form-select-lg mb-2" t-model="state.countryId" t-att-disabled="partnerIsSelected">
                             <option value="">
-                                Select a state
+                                Select a country
                             </option>
-                            <t t-foreach="availableState" t-as="state" t-key="state.id">
-                                <option t-att-value="state.id" t-esc="state.name" />
+                            <t t-foreach="this.countries" t-as="country" t-key="country.id">
+                                <option t-att-value="country.id" t-esc="country.name" />
                             </t>
                         </select>
-                        <input type="text"
-                            class="form-control form-control-lg"
-                            placeholder="City"
-                            t-model="state.city"
-                            t-att-disabled="partnerIsSelected"/>
+
+                        <div class="d-flex gap-3">
+                            <input type="text"
+                                class="form-control form-control-lg w-75 mb-2"
+                                placeholder="Street and Number"
+                                t-model="state.street"
+                                t-att-disabled="partnerIsSelected"/>
+                            <input
+                                type="text"
+                                class="form-control form-control-lg w-25 mb-2"
+                                placeholder="Zip"
+                                t-model="state.zip"
+                                t-att-disabled="partnerIsSelected"/>
+                        </div>
+
+                        <div class="d-flex gap-3">
+                            <t t-set="availableState" t-value="this.states" />
+                            <select t-if="availableState.length" class="partner-select form-select form-select-lg mb-2" t-model="state.stateId" t-att-disabled="partnerIsSelected">
+                                <option value="">
+                                    Select a state
+                                </option>
+                                <t t-foreach="availableState" t-as="state" t-key="state.id">
+                                    <option t-att-value="state.id" t-esc="state.name" />
+                                </t>
+                            </select>
+                            <input type="text"
+                                class="form-control form-control-lg mb-2"
+                                placeholder="City"
+                                t-model="state.city"
+                                t-att-disabled="partnerIsSelected"/>
+                        </div>
+                    </t>
+
+                    <div class="d-flex w-100 flex-wrap gap-2 mt-2 justify-content-end">
+                        <button type="button"
+                                class="btn btn-secondary py-3 mt-4 mb-2"
+                                t-on-click="preset.needsSlot ? backToSlots : close">
+                            Back
+                        </button>
+                        <button type="submit"
+                                class="btn btn-primary py-3 mt-4 mb-2"
+                                t-att-disabled="!validInfoStep"
+                                t-on-click = "onInfoSubmit">
+                            Continue
+                        </button>
                     </div>
-                </t>
+                </div>
             </div>
-            <a
-                type="button"
-                t-on-click="() => this.setInformations()"
-                t-att-class="{'disabled': !this.validSelection}"
-                class="btn btn-primary py-3 mt-4 mb-2">
-                    <t t-if="this.validSelection">
-                        Continue
-                    </t>
-                    <t t-else="">
-                        Select
-                    </t>
-            </a>
         </div>
     </t>
 </templates>
