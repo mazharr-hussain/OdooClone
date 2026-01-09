@@ -4268,6 +4268,7 @@ class TestSelectionOndelete(TransactionCase):
     MODEL_REQUIRED = 'test_new_api.model_selection_required'
     MODEL_NONSTORED = 'test_new_api.model_selection_non_stored'
     MODEL_WRITE_OVERRIDE = 'test_new_api.model_selection_required_for_write_override'
+    MODEL_COMPANY_DEPENDENT = 'test_new_api.model_selection_company_dependent'
 
     def setUp(self):
         super().setUp()
@@ -4415,6 +4416,25 @@ class TestSelectionOndelete(TransactionCase):
 
         self._unlink_option(self.MODEL_WRITE_OVERRIDE, 'divinity')
         self.assertEqual(rec.my_selection, 'foo')
+
+    def test_ondelete_company_dependent_null_implicit(self):
+        # create some records, one of which having the extended selection option
+        rec1 = self.env[self.MODEL_COMPANY_DEPENDENT].create({'my_selection': 'manual'})
+        rec2 = self.env[self.MODEL_COMPANY_DEPENDENT].create({'my_selection': 'auto'})
+        rec3 = self.env[self.MODEL_COMPANY_DEPENDENT].create({'my_selection': 'semi_auto'})
+
+        # test that all values are correct before the removal of the value
+        self.assertEqual(rec1.my_selection, 'manual')
+        self.assertEqual(rec2.my_selection, 'auto')
+        self.assertEqual(rec3.my_selection, 'semi_auto')
+
+        # unlink the extended option (simulates a module uninstall)
+        self._unlink_option(self.MODEL_COMPANY_DEPENDENT, 'semi_auto')
+
+        # verify that the ondelete policy has succesfully been applied
+        self.assertEqual(rec1.my_selection, 'manual')
+        self.assertEqual(rec2.my_selection, 'auto')
+        self.assertFalse(rec3.my_selection)
 
 
 @tagged('selection_ondelete_advanced')

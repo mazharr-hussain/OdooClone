@@ -1809,10 +1809,16 @@ class IrModelSelection(models.Model):
         self.ensure_one()
         Model = self.env[self.field_id.model]
         Model.flush_model([self.field_id.name])
-        query = 'SELECT id FROM "{table}" WHERE "{field}"=%s'.format(
-            table=Model._table, field=self.field_id.name,
-        )
-        self.env.cr.execute(query, [self.value])
+
+        if self.field_id.company_dependent:
+            # company-dependent fields are stored as jsonb (e.g; {company_id: value})
+            query = f'SELECT id FROM "{Model._table}" WHERE "{self.field_id.name}" ->> %s = %s'
+            params = [str(self.env.company.id), self.value]
+        else:
+            query = f'SELECT id FROM "{Model._table}" WHERE "{self.field_id.name}" = %s'
+            params = [self.value]
+
+        self.env.cr.execute(query, params)
         return Model.browse(r[0] for r in self.env.cr.fetchall())
 
 
