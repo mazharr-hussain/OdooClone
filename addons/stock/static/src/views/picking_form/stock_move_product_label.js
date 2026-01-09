@@ -19,6 +19,12 @@ export class MoveProductLabelField extends ProductNameAndDescriptionField {
         }
         return label.trim();
     }
+    get isProductClickable() {
+        return ["done", "cancel"].includes(this.props.record.evalContext.parent.state);
+    }
+    get showLabelVisibilityToggler() {
+        return this.columnIsProductAndLabel.value && !this.label;
+    }
     updateLabel(value) {
         this.props.record.update({
           [this.descriptionColumn]: value,
