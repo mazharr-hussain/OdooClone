@@ -352,6 +352,13 @@ class StockMove(models.Model):
             if return_data.get('description'):
                 descriptions.append(return_data['description'])
 
+        if remaining_qty:
+            previous_moves_data = self._get_value_from_previous_moves(remaining_qty, at_date)
+            value += previous_moves_data['value']
+            remaining_qty -= previous_moves_data['quantity']
+            if previous_moves_data.get('description'):
+                descriptions.append(previous_moves_data['description'])
+
         # 4. standard_price
         if remaining_qty:
             std_price_data = self._get_value_from_std_price(remaining_qty, forced_std_price, at_date)
@@ -417,6 +424,9 @@ class StockMove(models.Model):
                 'quantity': quantity,
                 'description': _('Value based on original move %(reference)s', reference=origin_move.reference),
             }
+        return dict(VALUATION_DICT)
+
+    def _get_value_from_previous_moves(self, quantity, at_date=None):
         return dict(VALUATION_DICT)
 
     def _get_value_from_std_price(self, quantity, std_price=False, at_date=None):
