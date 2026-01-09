@@ -88,11 +88,6 @@ registry.category("web_tour.tours").add("mail/static/tests/tours/mail_html_compo
             run: "click",
         },
         {
-            content: "Click on Send Message",
-            trigger: "button:not(.active):contains(Send message)",
-            run: "click",
-        },
-        {
             content: "The italicized text is in the composer",
             trigger: ".o-mail-Composer-html.odoo-editor-editable em:contains(Hello)",
         },
