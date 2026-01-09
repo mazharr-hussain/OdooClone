@@ -20,11 +20,10 @@ test("Add member to channel", async () => {
     await start();
     await openDiscuss(channelId);
     await contains(".o-discuss-ChannelMember:text('Mitchell Admin')");
-    await click("[title='Invite People']");
+    await click("button[name='inviteButton']");
     await click(".o-discuss-ChannelInvitation-selectable:has(:text('Harry'))");
     await click(".o-discuss-ChannelInvitation [title='Invite']:enabled");
     await contains(".o-discuss-ChannelInvitation", { count: 0 });
-    await click("[title='Members']");
     await contains(".o-discuss-ChannelMember:text('Harry')");
 });
 
