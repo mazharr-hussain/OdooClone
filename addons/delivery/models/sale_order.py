@@ -128,8 +128,21 @@ class SaleOrder(models.Model):
         view_id = self.env.ref('delivery.choose_delivery_carrier_view_form').id
         if self.env.context.get('carrier_recompute'):
             name = _('Update shipping cost')
+            carrier = self.carrier_id
         else:
             name = _('Add a shipping method')
+            all_carriers = self.env['delivery.carrier'].search(
+                self.env['delivery.carrier']._check_company_domain(self.company_id)
+            )
+            available_carrier_ids = (
+                all_carriers.available_carriers(self.partner_shipping_id, self)
+                if self.partner_id
+                else all_carriers
+            )
+            carrier = (
+                self.with_company(self.company_id).partner_shipping_id.property_delivery_carrier_id
+                & available_carrier_ids
+            )
         return {
             'name': name,
             'type': 'ir.actions.act_window',
@@ -140,7 +153,7 @@ class SaleOrder(models.Model):
             'target': 'new',
             'context': {
                 'default_order_id': self.id,
-                'default_carrier_id': self.carrier_id,
+                'default_carrier_id': carrier.id,
                 'default_total_weight': self._get_estimated_weight()
             }
         }
