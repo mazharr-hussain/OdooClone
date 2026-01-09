@@ -1,6 +1,6 @@
 import { Component } from "@odoo/owl";
-import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
+import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
 
@@ -9,8 +9,6 @@ export class PosOpenUIButton extends Component {
     static props = {
         ...standardWidgetProps,
         action: { type: String },
-        title: { type: String, optional: true },
-        btn_class: { type: String, optional: true },
     };
 
     setup() {
@@ -18,22 +16,22 @@ export class PosOpenUIButton extends Component {
         this.actionService = useService("action");
     }
 
-    // Visibility method intended to be overridden by other modules
-    get isVisible() {
-        return true;
+    /**
+     * This button is used in pos.session and pos.config views. State
+     * can be accessed through current_session_state or state field.
+     */
+    get isOpen() {
+        const data = this.props.record.data;
+        const state = data.current_session_state || data.state;
+        return state === "opened";
+    }
+
+    get class() {
+        return this.isOpen ? "btn btn-secondary" : "btn btn-primary";
     }
 
     get label() {
-        return (
-            this.props.title ??
-            (this.props.record.data?.current_session_state === "opened"
-                ? _t("Continue Selling")
-                : _t("Open Register"))
-        );
-    }
-
-    get buttonClass() {
-        return this.props.btn_class || "btn btn-secondary";
+        return this.isOpen ? _t("Continue Selling") : _t("Open Register");
     }
 
     async onClick(ev) {
@@ -62,8 +60,6 @@ export class PosOpenUIButton extends Component {
 registry.category("view_widgets").add("pos_open_ui_button", {
     component: PosOpenUIButton,
     extractProps: ({ attrs }) => ({
-        title: attrs.title,
         action: attrs.action,
-        btn_class: attrs.btn_class,
     }),
 });
