@@ -22,9 +22,9 @@ class StockScrap(models.Model):
         'product.product', 'Product', domain="[('type', '=', 'consu')]",
         required=True, check_company=True)
     allowed_uom_ids = fields.Many2many('uom.uom', compute='_compute_allowed_uom_ids')
-    product_uom_id = fields.Many2one(
+    uom_id = fields.Many2one(
         'uom.uom', 'Unit', domain="[('id', 'in', allowed_uom_ids)]",
-        compute="_compute_product_uom_id", store=True, readonly=False, precompute=True,
+        compute="_compute_uom_id", store=True, readonly=False, precompute=True,
         required=True)
     tracking = fields.Selection(string='Product Tracking', readonly=True, related="product_id.tracking")
     lot_id = fields.Many2one(
@@ -58,15 +58,15 @@ class StockScrap(models.Model):
         string='Scrap Reason',
     )
 
-    @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.seller_ids', 'product_id.seller_ids.product_uom_id')
+    @api.depends('product_id', 'product_id.uom_id', 'product_id.uom_ids', 'product_id.seller_ids', 'product_id.seller_ids.uom_id')
     def _compute_allowed_uom_ids(self):
         for scrap in self:
-            scrap.allowed_uom_ids = scrap.product_id.uom_id | scrap.product_id.uom_ids | scrap.product_id.seller_ids.product_uom_id
+            scrap.allowed_uom_ids = scrap.product_id.uom_id | scrap.product_id.uom_ids | scrap.product_id.seller_ids.uom_id
 
     @api.depends('product_id')
-    def _compute_product_uom_id(self):
+    def _compute_uom_id(self):
         for scrap in self:
-            scrap.product_uom_id = scrap.product_id.uom_id
+            scrap.uom_id = scrap.product_id.uom_id
 
     @api.depends('company_id', 'picking_id')
     def _compute_location_id(self):
@@ -128,7 +128,7 @@ class StockScrap(models.Model):
             'origin': self.origin or self.picking_id.name or self.name,
             'company_id': self.company_id.id,
             'product_id': self.product_id.id,
-            'product_uom': self.product_uom_id.id,
+            'uom_id': self.uom_id.id,
             'state': 'draft',
             'product_uom_qty': self.scrap_qty,
             'location_id': self.location_id.id,
@@ -136,7 +136,7 @@ class StockScrap(models.Model):
             'location_dest_id': self.scrap_location_id.id,
             'move_line_ids': [(0, 0, {
                 'product_id': self.product_id.id,
-                'product_uom_id': self.product_uom_id.id,
+                'uom_id': self.uom_id.id,
                 'quantity': self.scrap_qty,
                 'location_id': self.location_id.id,
                 'location_dest_id': self.scrap_location_id.id,
@@ -168,7 +168,7 @@ class StockScrap(models.Model):
         self.with_context(clean_context(self.env.context)).env['stock.rule'].run([self.env['stock.rule'].Procurement(
             self.product_id,
             self.scrap_qty,
-            self.product_uom_id,
+            self.uom_id,
             self.location_id,
             self.name,
             self.name,
@@ -201,12 +201,12 @@ class StockScrap(models.Model):
             owner_id=self.owner_id.id,
             strict=True,
         ).product_id.qty_available
-        scrap_qty = self.product_uom_id._compute_quantity(self.scrap_qty, self.product_id.uom_id)
+        scrap_qty = self.uom_id._compute_quantity(self.scrap_qty, self.product_id.uom_id)
         return float_compare(available_qty, scrap_qty, precision_digits=precision) >= 0
 
     def action_validate(self):
         self.ensure_one()
-        if self.product_uom_id.is_zero(self.scrap_qty):
+        if self.uom_id.is_zero(self.scrap_qty):
             raise UserError(_('You can only enter positive quantities.'))
         if self.check_available_qty():
             return self.do_scrap()
@@ -216,7 +216,7 @@ class StockScrap(models.Model):
                 'default_product_id': self.product_id.id,
                 'default_location_id': self.location_id.id,
                 'default_scrap_id': self.id,
-                'default_quantity': self.product_uom_id._compute_quantity(self.scrap_qty, self.product_id.uom_id),
+                'default_quantity': self.uom_id._compute_quantity(self.scrap_qty, self.product_id.uom_id),
                 'default_product_uom_name': self.product_id.uom_name
             })
             return {

@@ -43,7 +43,7 @@ class TestAccountSubcontractingFlows(TestMrpSubcontractingCommon):
             'location_id': self.supplier_location.id,
             'location_dest_id': self.env.company.subcontracting_location_id.id,
             'product_id': self.comp1.id,
-            'product_uom': self.uom_unit.id,
+            'uom_id': self.uom_unit.id,
             'product_uom_qty': 10.0,
             'price_unit': 10.0,
         })
@@ -56,7 +56,7 @@ class TestAccountSubcontractingFlows(TestMrpSubcontractingCommon):
             'location_id': self.supplier_location.id,
             'location_dest_id': self.env.company.subcontracting_location_id.id,
             'product_id': self.comp2.id,
-            'product_uom': self.uom_unit.id,
+            'uom_id': self.uom_unit.id,
             'product_uom_qty': 10.0,
             'price_unit': 20.0,
         })
@@ -147,7 +147,7 @@ class TestAccountSubcontractingFlows(TestMrpSubcontractingCommon):
         # Scrap first subcontract MO and ensure that the additional cost is not added.
         scrap = self.env['stock.scrap'].create({
             'product_id': self.finished.id,
-            'product_uom_id': self.uom_unit.id,
+            'uom_id': self.uom_unit.id,
             'scrap_qty': 1,
             'production_id': mo1.id,
             'location_id': self.stock_location.id,
@@ -218,7 +218,7 @@ class TestAccountSubcontractingFlows(TestMrpSubcontractingCommon):
             'location_id': self.supplier_location.id,
             'location_dest_id': self.env.company.subcontracting_location_id.id,
             'product_id': self.comp1.id,
-            'product_uom': self.uom_unit.id,
+            'uom_id': self.uom_unit.id,
             'product_uom_qty': 10.0,
             'price_unit': 10.0,
         })
@@ -231,7 +231,7 @@ class TestAccountSubcontractingFlows(TestMrpSubcontractingCommon):
             'location_id': self.supplier_location.id,
             'location_dest_id': self.env.company.subcontracting_location_id.id,
             'product_id': self.comp2.id,
-            'product_uom': self.uom_unit.id,
+            'uom_id': self.uom_unit.id,
             'product_uom_qty': 10.0,
             'price_unit': 20.0,
         })
@@ -550,7 +550,7 @@ class TestBomPriceSubcontracting(TestBomPriceCommon):
                 'partner_id': partner.id,
                 'product_tmpl_id': self.table_head.product_tmpl_id.id,
                 'price': 120.0,
-                'product_uom_id': self.dozen.id,
+                'uom_id': self.dozen.id,
             }
         ])
         self.assertEqual(suppliers.mapped('is_subcontractor'), [True, True])

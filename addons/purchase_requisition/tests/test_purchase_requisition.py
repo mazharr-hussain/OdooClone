@@ -37,8 +37,8 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         quantity = 26
 
         # Create a pruchase requisition with type blanket order and two product
-        line1 = (0, 0, {'product_id': self.product_09.id, 'product_qty': quantity, 'product_uom_id': self.product_uom_id.id, 'price_unit': price_product09})
-        line2 = (0, 0, {'product_id': self.product_13.id, 'product_qty': quantity, 'product_uom_id': self.product_uom_id.id, 'price_unit': price_product13})
+        line1 = (0, 0, {'product_id': self.product_09.id, 'product_qty': quantity, 'uom_id': self.product_uom_id.id, 'price_unit': price_product09})
+        line2 = (0, 0, {'product_id': self.product_13.id, 'product_qty': quantity, 'uom_id': self.product_uom_id.id, 'price_unit': price_product13})
 
         requisition_blanket = self.env['purchase.requisition'].create({
             'line_ids': [line1, line2],
@@ -126,7 +126,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         # create an empty blanket order
         line1 = (0, 0, {
             'product_id': product2.id,
-            'product_uom_id': product2.uom_id.id,
+            'uom_id': product2.uom_id.id,
             'price_unit': 41,
             'product_qty': 10,
         })
@@ -160,7 +160,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
             line.product_id = self.product_09
             line.product_qty = 5.0
             line.price_unit = unit_price
-            line.product_uom_id = self.env.ref('uom.product_uom_dozen')
+            line.uom_id = self.env.ref('uom.product_uom_dozen')
         with po_form.order_line.new() as line:
             line.display_type = "line_section"
             line.name = "Products"
@@ -183,7 +183,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         self.assertEqual(len(alt_po_1.order_line), 3)
         self.assertEqual(orig_po.order_line[0].product_id, alt_po_1.order_line[0].product_id, "Alternative PO should have copied the product to purchase from original PO")
         self.assertEqual(orig_po.order_line[0].product_qty, alt_po_1.order_line[0].product_qty, "Alternative PO should have copied the qty to purchase from original PO")
-        self.assertEqual(orig_po.order_line[0].product_uom_id, alt_po_1.order_line[0].product_uom_id, "Alternative PO should have copied the product unit of measure from original PO")
+        self.assertEqual(orig_po.order_line[0].uom_id, alt_po_1.order_line[0].uom_id, "Alternative PO should have copied the product unit of measure from original PO")
         self.assertEqual((orig_po.order_line[1].display_type, orig_po.order_line[1].name), (alt_po_1.order_line[1].display_type, alt_po_1.order_line[1].name))
         self.assertEqual((orig_po.order_line[2].display_type, orig_po.order_line[2].name), (alt_po_1.order_line[2].display_type, alt_po_1.order_line[2].name))
         self.assertEqual(len(alt_po_1.alternative_po_ids), 2, "Newly created PO should be auto-linked to itself and original PO")
@@ -303,7 +303,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         with po_form.order_line.new() as line:
             line.product_id = self.product_09
             line.product_qty = 1
-            line.product_uom_id = self.env.ref('uom.product_uom_dozen')
+            line.uom_id = self.env.ref('uom.product_uom_dozen')
         po_1 = po_form.save()
         self.assertEqual(po_1.order_line[0].price_unit, 120)
 
@@ -316,7 +316,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         alt_po_wizard.action_create_alternative()
 
         po_2 = po_1.alternative_po_ids - po_1
-        self.assertEqual(po_2.order_line[0].product_uom_id, po_1.order_line[0].product_uom_id)
+        self.assertEqual(po_2.order_line[0].uom_id, po_1.order_line[0].uom_id)
         self.assertEqual(po_2.order_line[0].price_unit, 120)
 
     def test_11_alternative_po_from_po_with_requisition_id(self):
@@ -326,7 +326,7 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         # create an empty blanket order
         line1 = (0, 0, {
             'product_id': self.product_13.id,
-            'product_uom_id': self.product_13.uom_id.id,
+            'uom_id': self.product_13.uom_id.id,
             'price_unit': 41,
             'product_qty': 10,
         })
@@ -614,8 +614,8 @@ class TestPurchaseRequisition(TestPurchaseRequisitionCommon):
         })
 
         # Create a purchase requisition with type purchase template and two products
-        line1 = Command.create({'product_id': self.product_09.id, 'product_uom_id': self.product_uom_id.id})
-        line2 = Command.create({'product_id': self.product_13.id, 'product_uom_id': self.product_uom_id.id})
+        line1 = Command.create({'product_id': self.product_09.id, 'uom_id': self.product_uom_id.id})
+        line2 = Command.create({'product_id': self.product_13.id, 'uom_id': self.product_uom_id.id})
 
         purchase_template = self.env['purchase.requisition'].create({
             'line_ids': [line1, line2],

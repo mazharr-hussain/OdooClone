@@ -137,7 +137,7 @@ class ProductProduct(models.Model):
     def _update_uom(self, to_uom_id):
         for uom, product, po_lines in self.env['purchase.order.line']._read_group(
             [('product_id', 'in', self.ids)],
-            ['product_uom_id', 'product_id'],
+            ['uom_id', 'product_id'],
             ['id:recordset'],
         ):
             if uom != product.product_tmpl_id.uom_id:
@@ -146,7 +146,7 @@ class ProductProduct(models.Model):
                     'than %(uom)s have already been used for this product, the change of unit of measure can not be done.'
                     'If you want to change it, please archive the product and create a new one.',
                     problem_uom=uom.display_name, uom=product.product_tmpl_id.uom_id.display_name))
-            po_lines.product_uom_id = to_uom_id
+            po_lines.uom_id = to_uom_id
             po_lines.flush_recordset()
 
         return super()._update_uom(to_uom_id)
