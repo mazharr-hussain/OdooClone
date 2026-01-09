@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates>
+
+    <t t-name="calendar.AttendeeCalendarActivityPopover" t-inherit="web.CalendarCommonPopover" t-inherit-mode="primary">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title">title</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="calendar.AttendeeCalendarActivityPopover.popover" t-inherit="web.CalendarCommonPopover.popover" t-inherit-mode="primary">
+        <xpath expr="//span[hasclass('popover-header')]/span" position="replace">
+            <span t-out="title" t-att-data-tooltip="title"/>
+        </xpath>
+    </t>
+
+    <t t-name="calendar.AttendeeCalendarActivityPopover.body">
+        <ul class="list-group list-group-flush">
+            <li t-foreach="state.activities.slice(0, limit)" t-as="activity" t-key="activity_index" t-attf-class="list-group-item {{activity_index === 0 ? 'pt-2' : 'pt-0'}}">
+                <a
+                    t-if="activity.res_id and activity.res_name and activity.res_model"
+                    href="#"
+                    t-on-click="() => this.openResRecord(activity.res_model, activity.res_id)"
+                    t-out="activity.res_name"/>
+                <div class="d-flex align-items-center justify-content-between gap-4">
+                    <div>
+                        <i t-attf-class="fa {{activity.icon}} me-1"/>
+                        <span t-out="activity.display_name"/>
+                    </div>
+                    <div t-if="activity.can_write" class="text-nowrap lh-lg">
+                        <button class="btn btn-link btn-success p-0 me-3" t-on-click="() => this.markDoneActivityRecord(activity.id)">
+                            <i class="fa fa-check" title="Mark Done"/>
+                        </button>
+                        <!-- TODO -->
+                        <!-- <FileUploader t-if="props.activity.activity_category === 'upload_file'" onUploaded.bind="onFileUploaded">
+                            <t t-set-slot="toggler">
+                                <button class="btn btn-link text-action p-0 me-3">
+                                    <i t-attf-class="fa {{ props.activity.icon }}"/> <t t-out="props.activity.display_name"/>
+                                </button>
+                            </t>
+                        </FileUploader> -->
+                        <button class="btn btn-link text-action p-0 me-3" t-on-click="() => this.editActivityRecord(activity.id)">
+                            <i class="fa fa-pencil" title="Edit"/>
+                        </button>
+                        <button class="btn btn-link btn-danger p-0" t-on-click="() => this.cancelActivityRecord(activity.id)">
+                            <i class="fa fa-times" title="Cancel"/>
+                        </button>
+                    </div>
+                </div>
+            </li>
+            <li t-if="moreActivitiesCount > 0" class="list-group-item">
+                <a href="#" t-on-click="openActivitiesListView">
+                    ...and <t t-out="moreActivitiesCount"/> more
+                </a>
+            </li>
+        </ul>
+    </t>
+
+    <t t-name="calendar.AttendeeCalendarActivityPopover.footer"/>
+
+</templates>
