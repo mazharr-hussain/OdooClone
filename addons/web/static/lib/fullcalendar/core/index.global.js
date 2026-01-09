@@ -4173,6 +4173,7 @@ var FullCalendar = (function (exports) {
                 bgRanges.push({
                     def: eventStore.defs[defId],
                     ui: eventUis[defId],
+                    test: "cool",
                     instance: null,
                     range: invertedRange,
                     isStart: false,
