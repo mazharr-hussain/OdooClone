@@ -375,7 +375,7 @@
 
     <template id="payment.submit_button" name="Submit Button">
         <!-- Parameters description:
-            - label: The label of the submit button.
+            - submit_button_label: The label of the submit button.
         -->
         <button name="o_payment_submit_button"
                 type="submit"
