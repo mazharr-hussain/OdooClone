@@ -16,14 +16,14 @@ declare module "plugins" {
     import { after_save_handlers, before_save_handlers, get_dirty_els, savable_selectors, save_element_handlers, save_elements_overrides, save_handlers, SaveShared } from "@html_builder/core/save_plugin";
     import { after_setup_editor_handlers, before_setup_editor_handlers, o_editable_selectors, SetupEditorShared } from "@html_builder/core/setup_editor_plugin";
     import { target_hide, target_show, VisibilityShared } from "@html_builder/core/visibility_plugin";
-    import { default_shape_handlers, post_compute_shape_listeners } from "@html_builder/plugins/image/image_shape_option_plugin";
+    import { default_shape_handlers, image_shape_groups, post_compute_shape_listeners } from "@html_builder/plugins/image/image_shape_option_plugin";
     import { background_filter_target_providers, get_target_element_providers, on_bg_image_hide_handlers } from "@html_builder/plugins/background_option/background_image_option_plugin";
     import { is_draggable_handlers, on_element_dragged_handlers, on_element_dropped_handlers, on_element_dropped_near_handlers, on_element_dropped_over_handlers, on_element_move_handlers, on_element_out_dropzone_handlers, on_element_over_dropzone_handlers, on_prepare_drag_handlers } from "@html_builder/core/drag_and_drop_plugin";
     import { lower_panel_entries, on_mobile_preview_clicked, trigger_dom_updated } from "@html_builder/builder";
     import { on_reveal_target_handlers } from "@html_builder/sidebar/invisible_elements_panel";
     import { on_snippet_dragged_handlers, on_snippet_dropped_handlers, on_snippet_dropped_near_handlers, on_snippet_dropped_over_handlers, on_snippet_move_handlers, on_snippet_out_dropzone_handlers, on_snippet_over_dropzone_handlers } from "@html_builder/sidebar/block_tab";
     import { snippet_preview_dialog_bundles, snippet_preview_dialog_stylesheets_handlers } from "@html_builder/snippets/add_snippet_dialog";
-    import { background_shape_target_providers } from "@html_builder/plugins/background_option/background_shape_option_plugin";
+    import { background_shape_groups, background_shape_target_providers } from "@html_builder/plugins/background_option/background_shape_option_plugin";
     import { mark_color_level_selector_params } from "@html_builder/plugins/background_option/background_option_plugin";
     import { is_movable_selector } from "@html_builder/core/move_plugin";
     import { content_editable_selectors, content_not_editable_selectors } from "@html_builder/core/builder_content_editable_plugin";
@@ -122,6 +122,7 @@ declare module "plugins" {
         remove_disabled_reason_providers: remove_disabled_reason_providers;
 
         // Data
+        background_shape_groups: background_shape_groups;
         builder_actions: builder_actions;
         builder_components: builder_components;
         builder_header_middle_buttons: builder_header_middle_buttons;
@@ -134,6 +135,7 @@ declare module "plugins" {
         fontCssVariables: fontCssVariables;
         get_overlay_buttons: get_overlay_buttons;
         has_overlay_options: has_overlay_options;
+        image_shape_groups: image_shape_groups;
         is_movable_selector: is_movable_selector;
         is_unremovable_selector: is_unremovable_selector;
         lower_panel_entries: lower_panel_entries;
