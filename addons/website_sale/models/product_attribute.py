@@ -6,6 +6,14 @@ from odoo import api, fields, models
 class ProductAttribute(models.Model):
     _inherit = 'product.attribute'
 
+    category_id = fields.Many2one(
+        comodel_name='product.attribute.category',
+        string="Category",
+        index=True,
+        help="Set a category to regroup similar attributes under the same section in the Comparison"
+             " page of eCommerce.",
+    )
+
     visibility = fields.Selection(
         selection=[('visible', "Visible"), ('hidden', "Hidden")],
         default='visible',
