@@ -62,7 +62,9 @@ export class PosOrderlineAccounting extends Base {
               }, 0);
     }
     get displayPriceUnit() {
-        return this.unitPrices.total_excluded;
+        return this.config.iface_tax_included === "total"
+            ? this.unitPrices.total_included
+            : this.unitPrices.total_excluded;
     }
 
     get priceIncl() {
@@ -116,7 +118,7 @@ export class PosOrderlineAccounting extends Base {
 
     get comboTotalPriceWithoutTax() {
         const allLines = this.getAllLinesInCombo();
-        return allLines.reduce((total, line) => total + line.displayPriceUnit, 0);
+        return allLines.reduce((total, line) => total + line.unitPrices.total_excluded, 0);
     }
 
     get taxGroupLabels() {
@@ -145,7 +147,6 @@ export class PosOrderlineAccounting extends Base {
         const currency = this.config.currency_id;
         const extraValues = { currency_id: currency };
         const product = this.getProduct();
-        const productUom = this.getUnit();
         const priceUnit = this.price_unit || 0;
         const discount = this.getDiscount();
         const values = {
@@ -154,8 +155,8 @@ export class PosOrderlineAccounting extends Base {
             price_unit: priceUnit,
             discount: discount,
             tax_ids: this.tax_ids,
+            product_uom_id: product.uom_id,
             product_id: product,
-            product_uom_id: productUom,
             rate: 1.0,
             is_refund: this.qty * priceUnit < 0,
             ...customValues,
