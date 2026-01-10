@@ -68,36 +68,31 @@ export class PosOrderAccounting extends Base {
      * !!! Keep in mind that from 19.0 only one cash payment line can be used in an order !!!
      */
     get remainingDue() {
-        const isNegative = this.totalDue < 0;
         const total = this.totalDue;
         const remaining = total - this.amountPaid;
 
         // Amount paid covers the total due
-        if ((isNegative && remaining >= 0) || (!isNegative && remaining <= 0)) {
+        if (remaining <= 0) {
             return 0;
         }
 
         const tolerance = this.orderIsRounded ? this.config.rounding_method.rounding : 0;
         const amount = Math.abs(total - this.amountPaid) <= tolerance ? 0 : Math.abs(remaining);
-        return isNegative ? this.currency.round(-amount) : this.currency.round(amount);
+        return this.currency.round(amount);
     }
     get change() {
-        const isNegative = this.totalDue < 0;
         const roundingSanatizer = this.orderIsRounded ? this.appliedRounding : 0;
-        const remaining = this.totalDue - this.amountPaid;
+        const change = this.amountPaid - this.totalDue;
 
         // Amount paid covers the total due
-        if ((isNegative && remaining <= 0) || (!isNegative && remaining >= 0)) {
+        if (change <= 0) {
             return 0;
         }
 
-        const total =
-            Math.abs(this.priceIncl) -
-            Math.abs(this.amountPaid) +
-            (isNegative ? -roundingSanatizer : roundingSanatizer);
-
-        const amount = isNegative ? -this.currency.round(total) : this.currency.round(total);
-        return this.config.cash_rounding ? this.config.rounding_method.round(amount) : amount;
+        const total = this.currency.round(Math.abs(change + roundingSanatizer));
+        return this.config.cash_rounding
+            ? this.config.rounding_method.asymmetricRound(-total)
+            : total;
     }
     get orderIsRounded() {
         const cashPm = this.payment_ids.some((p) => p.payment_method_id.is_cash_count);
