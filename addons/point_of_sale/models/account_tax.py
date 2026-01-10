@@ -61,3 +61,11 @@ class AccountTax(models.Model):
             'id', 'name', 'price_include', 'include_base_amount', 'is_base_affected', 'has_negative_factor',
             'amount_type', 'children_tax_ids', 'amount', 'company_id', 'id', 'sequence', 'tax_group_id',
         ]
+
+    @api.ondelete(at_uninstall=True)
+    def _delete_invalidate_tax_ids_after_fiscal_position(self):
+
+        def _post_hook():
+            self.env['pos.order.line'].invalidate_model(['tax_ids_after_fiscal_position'])
+
+        return _post_hook
