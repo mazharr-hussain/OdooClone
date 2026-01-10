@@ -468,7 +468,7 @@ class MrpWorkorder(models.Model):
                     if workorder.state in ('progress', 'done', 'cancel'):
                         raise UserError(_('You cannot change the workcenter of a work order that is in progress or done.'))
                     workorder.leave_id.resource_id = new_workcenter.resource_id
-                    workorder.duration_expected = workorder._get_duration_expected()
+                    workorder.duration_expected = workorder.with_context(new_workcenter_id=new_workcenter)._get_duration_expected()
                     if workorder.date_start:
                         workorder.date_finished = workorder.with_context(new_workcenter_id=new_workcenter)._calculate_date_finished()
         if 'date_start' in values or 'date_finished' in values:
@@ -766,30 +766,31 @@ class MrpWorkorder(models.Model):
 
     def _get_duration_expected(self, alternative_workcenter=False, ratio=1):
         self.ensure_one()
-        if not self.workcenter_id:
+        workcenter_id = self.env.context.get('new_workcenter_id') or self.workcenter_id
+        if not workcenter_id:
             return self.duration_expected
         if not self.operation_id:
-            duration_expected_working = (self.duration_expected - self.workcenter_id.time_start - self.workcenter_id.time_stop) * self.workcenter_id.time_efficiency / 100.0
+            duration_expected_working = (self.duration_expected - workcenter_id.time_start - workcenter_id.time_stop) * workcenter_id.time_efficiency / 100.0
             if duration_expected_working < 0:
                 duration_expected_working = 0
             if self.qty_producing not in (0, self.qty_production, self._origin.qty_producing):
                 qty_ratio = self.qty_producing / (self._origin.qty_producing or self.qty_production)
             else:
                 qty_ratio = 1
-            return self.workcenter_id._get_expected_duration(self.product_id) + duration_expected_working * qty_ratio * ratio * 100.0 / self.workcenter_id.time_efficiency
+            return workcenter_id._get_expected_duration(self.product_id) + duration_expected_working * qty_ratio * ratio * 100.0 / workcenter_id.time_efficiency
         qty_production = self.production_id.product_uom_id._compute_quantity(self.qty_producing or self.qty_production, self.production_id.product_id.uom_id)
-        capacity = self.workcenter_id._get_capacity(self.product_id)
+        capacity = workcenter_id._get_capacity(self.product_id)
         cycle_number = float_round(qty_production / capacity, precision_digits=0, rounding_method='UP')
         if alternative_workcenter:
             # TODO : find a better alternative : the settings of workcenter can change
-            duration_expected_working = (self.duration_expected - self.workcenter_id._get_expected_duration(self.product_id)) * self.workcenter_id.time_efficiency / (100.0 * cycle_number)
+            duration_expected_working = (self.duration_expected - workcenter_id._get_expected_duration(self.product_id)) * workcenter_id.time_efficiency / (100.0 * cycle_number)
             if duration_expected_working < 0:
                 duration_expected_working = 0
             capacity = alternative_workcenter._get_capacity(self.product_id)
             alternative_wc_cycle_nb = float_round(qty_production / capacity, precision_digits=0, rounding_method='UP')
             return alternative_workcenter._get_expected_duration(self.product_id) + alternative_wc_cycle_nb * duration_expected_working * 100.0 / alternative_workcenter.time_efficiency
         time_cycle = self.operation_id.time_cycle
-        return self.workcenter_id._get_expected_duration(self.product_id) + cycle_number * time_cycle * 100.0 / self.workcenter_id.time_efficiency
+        return workcenter_id._get_expected_duration(self.product_id) + cycle_number * time_cycle * 100.0 / workcenter_id.time_efficiency
 
     def _get_conflicted_workorder_ids(self):
         """Get conlicted workorder(s) with self.
