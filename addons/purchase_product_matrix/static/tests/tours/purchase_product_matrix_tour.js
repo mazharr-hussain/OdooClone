@@ -17,10 +17,10 @@ registry.category("web_tour.tours").add('purchase_matrix_tour', {
     run: "click",
 }, {
     trigger: '.o_required_modifier[name=partner_id] input',
-    run: "edit Agrolait",
+    run: "edit French Partner",
 }, {
     isActive: ["auto"],
-    trigger: '.ui-menu-item > a:contains("Agrolait")',
+    trigger: '.ui-menu-item > a:contains("French Partner")',
     run: "click",
 }, {
     trigger: "a:contains('Add a product')",
@@ -57,6 +57,24 @@ registry.category("web_tour.tours").add('purchase_matrix_tour', {
 {
     trigger: ".o_form_status_indicator_buttons:not(:visible)", // wait for save to be finished
 },
+        {
+            trigger: ".o_pol_product_many2one_cell .o_field_product_label_section_and_note_cell",
+            run: function () {
+                const rows = document.querySelectorAll(".o_data_row");
+                const exists = Array.from(rows).some((row) => {
+                    const textarea = row.querySelector(
+                        ".o_field_product_label_section_and_note_cell textarea"
+                    );
+                    return (
+                        textarea &&
+                        textarea.value.includes("matrixFR (PAV12, PAV21, PAV31) PA4FR: PAV41FR")
+                    );
+                });
+                if (!exists) {
+                    throw new Error("Didn't find the correct translation");
+                }
+            },
+        },
 {
     trigger: '.o_field_pol_product_many2one',
     run: "click",

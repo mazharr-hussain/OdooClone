@@ -9,6 +9,16 @@ from odoo.addons.product_matrix.tests.common import TestMatrixCommon
 class TestPurchaseMatrixUi(TestMatrixCommon):
 
     def test_purchase_matrix_ui(self):
+        self.env['res.lang']._activate_lang('fr_BE')
+        self.env['res.partner'].create({
+            'name': 'French Partner',
+            'lang': 'fr_BE',
+            'email': 'french.partner@test.com',
+        })
+        self.matrix_template.with_context(lang='fr_BE').name = 'matrixFR'
+        line = self.matrix_template.valid_product_template_attribute_line_ids[3]
+        line.attribute_id.with_context(lang='fr_BE').name = 'PA4FR'
+        line.product_template_value_ids[0].product_attribute_value_id.with_context(lang='fr_BE').name = 'PAV41FR'
         self.start_tour("/odoo", 'purchase_matrix_tour', login="admin")
 
         # Ensures some dynamic create variants have been created by the matrix

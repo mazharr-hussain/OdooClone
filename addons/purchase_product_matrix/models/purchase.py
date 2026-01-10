@@ -2,6 +2,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import json
 from odoo import api, fields, models, _
+from odoo.tools import get_lang
 from odoo.exceptions import ValidationError
 
 
@@ -170,7 +171,12 @@ class PurchaseOrderLine(models.Model):
 
     def _get_product_purchase_description(self, product):
         name = super(PurchaseOrderLine, self)._get_product_purchase_description(product)
-        for no_variant_attribute_value in self.product_no_variant_attribute_value_ids:
-            name += "\n" + no_variant_attribute_value.attribute_id.name + ': ' + no_variant_attribute_value.name
+        product_no_variant_attribute_value_ids_lang = self.product_no_variant_attribute_value_ids.with_context(
+                lang=get_lang(self.env, self.partner_id.lang).code,
+                partner_id=None,
+                company_id=self.company_id.id,
+            )
+        for no_variant_attribute_value in product_no_variant_attribute_value_ids_lang:
+            name += " " + no_variant_attribute_value.attribute_id.name + ': ' + no_variant_attribute_value.name
 
         return name
