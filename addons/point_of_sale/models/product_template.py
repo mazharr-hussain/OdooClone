@@ -274,9 +274,10 @@ class ProductTemplate(models.Model):
 
         self._add_archived_combinations(products)
         for product in products:
-            if different_currency:
+            if different_currency and not product.get('_currency_converted'):
                 product['list_price'] = self.env.company.currency_id._convert(product['list_price'], config_id.currency_id, self.env.company, fields.Date.today())
                 product['standard_price'] = self.env.company.currency_id._convert(product['standard_price'], config_id.currency_id, self.env.company, fields.Date.today())
+                product['_currency_converted'] = True
 
             product['image_128'] = bool(product['image_128'])
 
