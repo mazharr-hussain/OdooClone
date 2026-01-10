@@ -238,27 +238,29 @@ export class ProductProduct extends Base {
     }
 
     _isArchivedCombination(attributeValueIds) {
-        if (!this._archived_combinations) {
-            return false;
-        }
         const excludedPTAV = new Set();
-        let isCombinationArchived = false;
-        for (const archivedCombination of this._archived_combinations) {
-            const ptavCommon = archivedCombination.filter((ptav) =>
-                attributeValueIds.includes(ptav)
-            );
-            if (ptavCommon.length === attributeValueIds.length) {
-                // all attributes must be disabled from each other
-                archivedCombination.forEach((ptav) => excludedPTAV.add(ptav));
-            } else if (ptavCommon.length === attributeValueIds.length - 1) {
-                // In this case we only need to disable the remaining ptav
-                const disablePTAV = archivedCombination.find(
-                    (ptav) => !attributeValueIds.includes(ptav)
-                );
-                excludedPTAV.add(disablePTAV);
+        if (this._exclusions) {
+            for (const ptavId of attributeValueIds) {
+                for (const excludedPtavId of this._exclusions[ptavId] || []) {
+                    excludedPTAV.add(excludedPtavId);
+                }
             }
-            if (ptavCommon.length === attributeValueIds.length) {
-                isCombinationArchived = true;
+        }
+        if (this._archived_combinations) {
+            for (const archivedCombination of this._archived_combinations) {
+                const ptavCommon = archivedCombination.filter((ptav) =>
+                    attributeValueIds.includes(ptav)
+                );
+                if (ptavCommon.length === attributeValueIds.length) {
+                    // all attributes must be disabled from each other
+                    archivedCombination.forEach((ptav) => excludedPTAV.add(ptav));
+                } else if (ptavCommon.length === attributeValueIds.length - 1) {
+                    // In this case we only need to disable the remaining ptav
+                    const disablePTAV = archivedCombination.find(
+                        (ptav) => !attributeValueIds.includes(ptav)
+                    );
+                    excludedPTAV.add(disablePTAV);
+                }
             }
         }
         this.attribute_line_ids.forEach((attribute_line) => {
@@ -266,7 +268,8 @@ export class ProductProduct extends Base {
                 ptav["excluded"] = excludedPTAV.has(ptav.id);
             });
         });
-        return isCombinationArchived;
+        const attributeVals = new Set(attributeValueIds);
+        return excludedPTAV.intersection(attributeVals).size > 0;
     }
 
     get productDisplayName() {

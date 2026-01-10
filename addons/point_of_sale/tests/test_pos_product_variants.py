@@ -41,8 +41,10 @@ class TestPoSProductVariants(ProductVariantsCommon):
         sofa_blue_s.action_archive()
 
         Product = self.env['product.product']
-        unavailable_combinations = Product._get_archived_combinations_per_product_tmpl_id(sofa.ids)
-        unavailable_sofas = [set(combination) for combination in unavailable_combinations[sofa.id]]
+        unavailable_combinations = Product._get_unavailable_combinations_per_product_tmpl_id(sofa.ids)
+        unavailable_sofas = [set(combination) for combination in unavailable_combinations["archived_combinations"][sofa.id]]
+        exclusions = unavailable_combinations["exclusions"][sofa.id]
+        unavailable_sofas.append({k for k, v in exclusions.items() if v} | {x for v in exclusions.values() for x in v})
 
         self.assertEqual(len(unavailable_sofas), 2, "There should be 2 unavailable combinations")
         self.assertIn(

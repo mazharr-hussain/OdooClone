@@ -148,7 +148,7 @@ class ProductProduct(models.Model):
                 taxes_by_company[tax.company_id.id].add(tax.id)
 
         loaded_product_tmpl_ids = list({p['product_tmpl_id'] for p in products})
-        archived_combinations = self._get_archived_combinations_per_product_tmpl_id(loaded_product_tmpl_ids)
+        unavailable_combinations = self._get_unavailable_combinations_per_product_tmpl_id(loaded_product_tmpl_ids)
         different_currency = config_id.currency_id != self.env.company.currency_id
         for product in products:
             if different_currency:
@@ -159,20 +159,21 @@ class ProductProduct(models.Model):
             if len(taxes_by_company) > 1 and len(product['taxes_id']) > 1:
                 product['taxes_id'] = filter_taxes_on_company(product['taxes_id'], taxes_by_company)
 
-            if archived_combinations.get(product['product_tmpl_id']):
-                product['_archived_combinations'] = archived_combinations[product['product_tmpl_id']]
+            if unavailable_combinations['archived_combinations'].get(product['product_tmpl_id']):
+                product['_archived_combinations'] = unavailable_combinations['archived_combinations'][product['product_tmpl_id']]
+            if unavailable_combinations['exclusions'].get(product['product_tmpl_id']):
+                product['_exclusions'] = unavailable_combinations['exclusions'][product['product_tmpl_id']]
 
-    def _get_archived_combinations_per_product_tmpl_id(self, product_tmpl_ids):
-        archived_combinations = {}
+    def _get_unavailable_combinations_per_product_tmpl_id(self, product_tmpl_ids):
+        combinations = {"archived_combinations": {}, "exclusions": {}}
         for product_tmpl in self.env['product.template'].browse(product_tmpl_ids):
             attribute_exclusions = product_tmpl._get_attribute_exclusions()
-            archived_combinations[product_tmpl.id] = attribute_exclusions['archived_combinations']
-            excluded = {}
-            for ptav_id, ptav_ids in attribute_exclusions['exclusions'].items():
-                for ptav_id2 in set(ptav_ids) - excluded.keys():
-                    excluded[ptav_id] = ptav_id2
-            archived_combinations[product_tmpl.id].extend(excluded.items())
-        return archived_combinations
+            if attribute_exclusions['archived_combinations']:
+                combinations['archived_combinations'][product_tmpl.id] = attribute_exclusions['archived_combinations']
+            relevant_exclusions = {k: v for k, v in attribute_exclusions.get('exclusions', {}).items() if v}
+            if relevant_exclusions:
+                combinations['exclusions'][product_tmpl.id] = relevant_exclusions
+        return combinations
 
     @api.ondelete(at_uninstall=False)
     def _unlink_except_active_pos_session(self):
