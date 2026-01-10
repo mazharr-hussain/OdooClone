@@ -567,7 +567,35 @@ patch(PosOrder.prototype, {
                 );
                 const amountCheck =
                     (rule.minimum_amount_tax_mode === "incl" && amountWithTax) || amountWithoutTax;
-                if (rule.minimum_amount > amountCheck) {
+                if (program.program_type !== "loyalty" && rule.minimum_amount > amountCheck) {
+                    continue;
+                }
+                const refundedLinesSummary = this.refunded_order_id?.lines.reduce(
+                    (acc, line) => {
+                        if (
+                            !line.is_reward_line &&
+                            (rule.any_product || rule.validProductIds.has(line.product_id.id))
+                        ) {
+                            return {
+                                qty: acc.qty + line.getQuantity(),
+                                price:
+                                    acc.price +
+                                    (rule.minimum_amount_tax_mode === "incl"
+                                        ? line.prices.total_included
+                                        : line.prices.total_excluded),
+                            };
+                        }
+                        return acc;
+                    },
+                    {
+                        qty: 0,
+                        price: 0,
+                    }
+                );
+                const amountToCheck = !this.is_refund
+                    ? amountCheck
+                    : refundedLinesSummary?.price || 0;
+                if (program.program_type === "loyalty" && rule.minimum_amount > amountToCheck) {
                     continue;
                 }
                 let totalProductQty = 0;
@@ -611,6 +639,10 @@ patch(PosOrder.prototype, {
                             totalProductQty += lineQty;
                         }
                     }
+                }
+
+                if (this.is_refund && program.program_type === "loyalty") {
+                    totalProductQty = refundedLinesSummary?.qty || 0;
                 }
                 if (totalProductQty < rule.minimum_qty) {
                     // Should also count the points from negative quantities.

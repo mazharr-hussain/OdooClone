@@ -8,7 +8,10 @@
                     <div t-if="_loyaltyStat.program.portal_visible and (_loyaltyStat.points.won || _loyaltyStat.points.spent)" class='pt-3 loyalty'>
                         <t t-if='_loyaltyStat.points.won'>
                             <div class="d-flex" style="font-size: 75%;">
-                                <span><t t-out="_loyaltyStat.points.name"/> Won:</span>
+                                <span><t t-out="_loyaltyStat.points.name"/>
+                                    <t t-if="_loyaltyStat.points.won > 0"> Won:</t>
+                                    <t t-else=""> Deducted:</t>
+                                </span>
                                 <span t-out='_loyaltyStat.points.won' class="ms-auto"/>
                             </div>
                         </t>
