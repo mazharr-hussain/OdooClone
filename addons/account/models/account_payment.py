@@ -37,6 +37,7 @@ class AccountPayment(models.Model):
             ('draft', "Draft"),
             ('in_process', "In Process"),
             ('paid', "Paid"),
+            ('reconciled', "Reconciled"),
             ('canceled', "Canceled"),
             ('rejected', "Rejected"),
         ],
@@ -134,6 +135,9 @@ class AccountPayment(models.Model):
         index='btree_not_null',
         compute='_compute_outstanding_account_id',
         check_company=True)
+    outstanding_account_type = fields.Selection(
+        related='outstanding_account_id.account_type',
+        store=True)
     destination_account_id = fields.Many2one(
         comodel_name='account.account',
         string='Destination Account',
@@ -260,7 +264,7 @@ class AccountPayment(models.Model):
         """ This method is used to know in which edition we are: Community or Enterprise
             and fetch the payment states accordingly.
         """
-        return ['in_process', 'paid'] if self.env['account.move']._get_invoice_in_payment_state() == 'paid' else ['in_process']
+        return ['paid', 'reconciled'] if self.env['account.move']._get_invoice_in_payment_state() == 'paid' else ['paid']
 
     def _get_aml_default_display_name_list(self):
         """ Hook allowing custom values when constructing the default label to set on the journal items.
@@ -367,7 +371,7 @@ class AccountPayment(models.Model):
     @api.depends('move_id.name', 'state')
     def _compute_name(self):
         for payment in self:
-            if payment.id and (not payment.name or payment.move_id and payment.name != payment.move_id.name) and payment.state in ('in_process', 'paid'):
+            if payment.id and (not payment.name or payment.move_id and payment.name != payment.move_id.name) and payment.state in ('paid', 'reconciled'):
                 payment.name = (
                     payment.move_id.name
                     or self.env['ir.sequence'].with_company(payment.company_id).next_by_code(
@@ -408,16 +412,20 @@ class AccountPayment(models.Model):
         for payment in self:
             if not payment.state:
                 payment.state = 'draft'
-            # in_process --> paid
-            if (move := payment.move_id) and payment.state in ('paid', 'in_process'):
+            # paid --> reconciled
+            if (move := payment.move_id) and payment.state in ('paid', 'reconciled'):
                 liquidity, _counterpart, _writeoff = payment._seek_for_lines()
                 payment.state = (
+                    'reconciled'
+                    if move.company_currency_id.is_zero(sum(liquidity.mapped('amount_residual'))) else
                     'paid'
-                    if move.company_currency_id.is_zero(sum(liquidity.mapped('amount_residual'))) or not any(liquidity.account_id.mapped('reconcile')) else
-                    'in_process'
                 )
-            if payment.state == 'in_process' and payment.reconciled_invoice_ids and all(invoice.payment_state == 'paid' for invoice in payment.reconciled_invoice_ids):
-                payment.state = 'paid'
+            if payment.state == 'paid' \
+                and payment.reconciled_invoice_ids \
+                and all(invoice.payment_state == 'paid' for invoice in payment.reconciled_invoice_ids) \
+                and payment.outstanding_account_type != 'asset_cash':
+
+                payment.state = 'reconciled'
 
     @api.depends('move_id.line_ids.amount_residual', 'move_id.line_ids.amount_residual_currency', 'move_id.line_ids.account_id', 'state')
     def _compute_reconciliation_status(self):
@@ -430,7 +438,7 @@ class AccountPayment(models.Model):
 
             if not pay.outstanding_account_id:
                 pay.is_reconciled = False
-                pay.is_matched = pay.state == 'paid'
+                pay.is_matched = pay.state == 'reconciled'
             elif not pay.currency_id or not pay.id or not pay.move_id:
                 pay.is_reconciled = False
                 pay.is_matched = False
@@ -606,7 +614,7 @@ class AccountPayment(models.Model):
                  'payment_method_line_id', 'payment_type')
     def _compute_qr_code(self):
         for pay in self:
-            if pay.state in ('draft', 'in_process') \
+            if pay.state in ('draft', 'paid') \
                 and pay.partner_bank_id \
                 and pay.partner_bank_id.allow_out_payment \
                 and pay.payment_method_line_id.code == 'manual' \
@@ -743,7 +751,7 @@ class AccountPayment(models.Model):
         move_ids = self.env['account.move'].browse(value).reconciled_payment_ids.ids
         return [('id', 'in', move_ids)]
 
-    def _fetch_duplicate_reference(self, matching_states=('draft', 'in_process')):
+    def _fetch_duplicate_reference(self, matching_states=('draft', 'paid')):
         """ Retrieve move ids for possible duplicates of payments. Duplicates moves:
         - Have the same partner_id, amount and date as the payment
         - Are not reconciled
@@ -753,7 +761,7 @@ class AccountPayment(models.Model):
         - Are in the suspense account
         """
         # Does not perform unnecessary check if partner_id or amount are not set, nor if payment is posted
-        payments = self.filtered(lambda p: p.partner_id and p.amount and p.state != 'in_process')
+        payments = self.filtered(lambda p: p.partner_id and p.amount and p.state != 'paid')
         if not payments:
             return {}
 
@@ -902,7 +910,7 @@ class AccountPayment(models.Model):
         return outstanding_account
 
     def write(self, vals):
-        if vals.get('state') in ('in_process', 'paid') and not vals.get('move_id'):
+        if vals.get('state') in ('paid', 'reconciled') and not vals.get('move_id'):
             self.filtered(lambda p: not p.move_id)._generate_journal_entry()
             self.move_id.filtered(lambda m: m.state == 'draft').action_post()
 
@@ -1015,7 +1023,7 @@ class AccountPayment(models.Model):
         ]
         moves = self.env['account.move'].create(move_vals)
         for pay, move in zip(need_move, moves):
-            pay.write({'move_id': move.id, 'state': 'in_process'})
+            pay.write({'move_id': move.id, 'state': 'paid'})
 
     def _generate_move_vals(self, write_off_line_vals=None, force_balance=None, line_ids=None):
         """ Prepare the values needed to create a move for self. """
@@ -1077,13 +1085,17 @@ class AccountPayment(models.Model):
                     method_name=self.payment_method_line_id.name,
                     partner=payment.partner_id.display_name,
                 ))
-        self.filtered(lambda pay: pay.outstanding_account_id.account_type == 'asset_cash').state = 'paid'
         # Avoid going back one state when clicking on the confirm action in the payment list view and having paid expenses selected
         # We need to set values to each payment to avoid recomputation later
-        self.filtered(lambda pay: pay.state in {False, 'draft', 'in_process'}).state = 'in_process'
+        self.filtered(lambda pay: pay.state in {False, 'draft', 'paid'}).state = 'paid'
 
     def action_validate(self):
-        self.state = 'paid'
+        for payment in self:
+            if payment.outstanding_account_type == 'asset_cash':
+                raise UserError(_("Payments linked to an Asset Cash account cannot be reconciled."))
+            if payment.state != 'paid':
+                raise UserError(_("Payment must be in paid state to be reconciled."))
+            payment.state = 'reconciled'
 
     def action_reject(self):
         self.state = 'rejected'
