@@ -244,3 +244,48 @@ class TestL10nEsEdiVerifactuPosOrder(TestL10nEsEdiVerifactuPosCommon):
             'state': 'accepted',
             'errors': False,
         }])
+
+    def test_consolidated_invoice_for_multiple_orders(self):
+        with self.with_pos_session():
+            data = {
+                'is_invoiced': False,
+                'customer': self.partner_b,
+                'pos_order_lines_ui_args': [(self.product, 1.0)],
+                'payments': [(self.bank_pm1, 121.0)],
+            }
+            orders = self.env['pos.order']
+            for _ in range(2):
+                with self._mock_zeep_registration_operation_single_accept_no_wait():
+                    orders |= self._create_order(data)
+
+        wizard = self.env['pos.make.invoice'] \
+            .create({'consolidated_billing': True}) \
+            .with_context({'active_ids': orders.ids})
+        wizard.action_create_invoices()
+
+    def test_order_and_refund_cannot_be_consolidated(self):
+        with self.with_pos_session():
+            with self._mock_zeep_registration_operation_single_accept_no_wait():
+                order = self._create_order({
+                    'pos_order_lines_ui_args': [(self.product, 1.0)],
+                    'payments': [(self.bank_pm1, 121.0)],
+                    'customer': self.partner_b,
+                    'is_invoiced': False,
+                })
+
+                refund_action = order.refund()
+                refund = self.env['pos.order'].browse(refund_action['res_id'])
+                payment_context = {"active_ids": refund.ids, "active_id": refund.id}
+                refund_payment = self.env['pos.make.payment'].with_context(**payment_context).create({
+                    'amount': refund.amount_total,
+                    'payment_method_id': self.bank_pm1.id,
+                })
+                refund.l10n_es_edi_verifactu_refund_reason = 'R5'
+                refund_payment.with_context(**payment_context).check()
+                self.pos_session.action_pos_session_validate()
+
+        wizard = self.env['pos.make.invoice'] \
+            .create({'consolidated_billing': True}) \
+            .with_context({'active_ids': [order.id, refund.id]})
+        with self.assertRaises(UserError, msg="Refunds cannot be consolidated."):
+            wizard.action_create_invoices()

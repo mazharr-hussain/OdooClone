@@ -289,8 +289,10 @@ class PosOrder(models.Model):
         res = super()._prepare_invoice_vals()
         if not self.config_id.l10n_es_edi_verifactu_required:
             return res
-
-        res['l10n_es_edi_verifactu_refund_reason'] = self.l10n_es_edi_verifactu_refund_reason
+        if len(self) > 1 and self.refunded_order_id:
+            raise UserError(_("Refunds cannot be consolidated."))
+        reasons = set(self.mapped('l10n_es_edi_verifactu_refund_reason'))
+        res['l10n_es_edi_verifactu_refund_reason'] = reasons.pop() if reasons else False
         # There is no reason to create a simplified invoice instead of just creating an order.
         # (Currently "simplified" basically just removes the partner information.)
         res['l10n_es_is_simplified'] = False
