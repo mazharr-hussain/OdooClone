@@ -357,6 +357,7 @@ export class MassMailingHtmlField extends HtmlField {
                 template: values.body_arch,
                 userId: values.user_id[0],
                 userName: values.user_id[1],
+                is_favorite: true,
             };
         });
 
@@ -692,17 +693,26 @@ export class MassMailingHtmlField extends HtmlField {
             });
             $newWrapper.append($('<div class="row"/>').append($newWrapperContent));
         }
-        const $newLayout = $('<div/>', {
-            class: 'o_layout oe_unremovable oe_unmovable bg-200 ' + themeParams.className,
-            style: themeParams.layoutStyles,
-            'data-name': 'Mailing',
-        }).append($newWrapper);
 
-        const $contents = themeParams.template;
-        $newWrapperContent.append($contents);
+        let $rootToReset;
+
+        if (themeParams?.is_favorite) {
+            // Avoid applying multiple time the wrapper elements
+            $rootToReset = $(themeParams.template);
+        } else {
+            const $newLayout = $('<div/>', {
+                class: 'o_layout oe_unremovable oe_unmovable bg-200 ' + themeParams.className,
+                style: themeParams.layoutStyles,
+                'data-name': 'Mailing',
+            }).append($newWrapper);
+
+            $newWrapperContent.append(themeParams.template);
+            $rootToReset = $newLayout;
+        }
+
         this._switchImages(themeParams, $newWrapperContent);
         old_layout && old_layout.remove();
-        this.wysiwyg.odooEditor.resetContent($newLayout[0].outerHTML);
+        this.wysiwyg.odooEditor.resetContent($rootToReset[0].outerHTML);
 
         $newWrapperContent.find('*').addBack()
             .contents()
