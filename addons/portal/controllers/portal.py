@@ -325,6 +325,10 @@ class CustomerPortal(Controller):
         """ Hook meant to be overridden in other modules. """
         return True
 
+    def _is_quick_checkout(self):
+        """ Hook meant to be overridden in other modules. """
+        return False
+
     def _get_mandatory_address_fields(self, country_sudo):
         """ Return the set of common mandatory address fields.
 
