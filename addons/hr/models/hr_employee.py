@@ -567,6 +567,14 @@ class HrEmployee(models.Model):
             versions = remove_gap(versions)
         return min(versions.mapped('date_start')) if versions else False
 
+    @api.model
+    def get_first_version_dates_by_employee(self, employee_ids):
+        employees = self.browse(employee_ids)
+        result = {}
+        for employee in employees:
+            result[employee.id] = employee._get_first_version_date()
+        return result
+
     @api.depends('name')
     def _compute_legal_name(self):
         for employee in self:
