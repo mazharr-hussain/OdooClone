@@ -3188,6 +3188,30 @@ export function rgbToHex(rgb = '', node = null) {
     }
 }
 
+let canvas;
+let ctx;
+
+export function colorFnToHex(cssColor = '', node = null) {
+    if (!canvas) {
+        canvas = document.createElement("canvas");
+        canvas.height = 1;
+        canvas.width = 1;
+        ctx = canvas.getContext("2d");
+    }
+
+    // Clear the canvas to avoid color bleeding from previous calls if the new color is invalid
+    ctx.clearRect(0, 0, 1, 1);
+
+    ctx.fillStyle = cssColor;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    // Need to limit alpha precision for the rgbToHex regex
+    const alpha = (a / 255).toFixed(3);
+    const rgba = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    const hex = rgbToHex(rgba, node);
+    return hex;
+}
+
 export function parseHTML(document, html) {
     const fragment = document.createDocumentFragment();
     const parser = new document.defaultView.DOMParser();

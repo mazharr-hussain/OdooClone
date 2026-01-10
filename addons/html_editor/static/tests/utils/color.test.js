@@ -1,4 +1,4 @@
-import { rgbToHex, rgbaToHex, blendColors } from "@html_editor/utils/color";
+import { rgbToHex, rgbaToHex, blendColors, colorFnToHex } from "@html_editor/utils/color";
 import { expect, getFixture, test } from "@odoo/hoot";
 
 test("should convert an rgb and rgba color to hexadecimal", async () => {
@@ -50,4 +50,18 @@ test("should convert an rgba color to hexadecimal (background is rgba)", async (
     // white with 50% opacity over blue with 50% opacity over red = light purple
     expect(rgbToHex("rgba(255, 255, 255, 0.5)", node)).toBe("#bf7fbf");
     expect(blendColors("rgba(255, 255, 255, 0.5)", node)).toBe("#c080c0");
+});
+
+test("should convert css color() functional notation to hex", async () => {
+    const node = document.createElement("div");
+    node.style.backgroundColor = "rgba(255, 255, 255, 1)";
+    function testColor(input, expected) {
+        const hex = colorFnToHex(input, node);
+        expect(hex.toUpperCase()).toBe(expected.toUpperCase());
+    }
+    testColor("color(srgb 1 0 0 / 1)", "#ff0000");
+    testColor("color(srgb 0 0 0 / 1)", "#000000");
+    testColor("color(srgb 0 0 0 / 0.5)", "#7f7f7f");
+    testColor("color(srgb 1 1 1 / 0.5)", "#ffffff");
+    testColor("color(srgb 0.5 0.3 0.1 / 0.5)", "#bfa68c");
 });

@@ -1,6 +1,6 @@
 /** @odoo-module */
 
-import { getAdjacentPreviousSiblings, isBlock, rgbToHex, commonParentGet } from '../editor/odoo-editor/src/utils/utils';
+import { getAdjacentPreviousSiblings, isBlock, rgbToHex, commonParentGet, colorFnToHex } from '../editor/odoo-editor/src/utils/utils';
 
 //--------------------------------------------------------------------------
 // Constants
@@ -1187,6 +1187,12 @@ function normalizeColors($editable) {
         const rgbaMatch = node.getAttribute('style').match(/rgba?\(([\d\.]+\s*,?\s*){3,4}\)/g);
         for (const rgb of rgbaMatch || []) {
             node.setAttribute('style', node.getAttribute('style').replace(rgb, rgbToHex(rgb, node)));
+        }
+    }
+    for (const node of editable.querySelectorAll('[style*="color("]')) {
+        const colorFnMatch = node.getAttribute('style').match(/color\([^)]+\)/g) || [];
+        for (const colorFn of colorFnMatch) {
+            node.setAttribute('style', node.getAttribute('style').replace(colorFn, colorFnToHex(colorFn, node)));
         }
     }
 }

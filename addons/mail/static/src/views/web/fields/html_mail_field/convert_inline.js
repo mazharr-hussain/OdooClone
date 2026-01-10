@@ -1,5 +1,5 @@
 import { isBlock } from "@html_editor/utils/blocks";
-import { blendColors } from "@html_editor/utils/color";
+import { blendColors, colorFnToHex } from "@html_editor/utils/color";
 import { getAdjacentPreviousSiblings } from "@html_editor/utils/dom_traversal";
 
 function parentsGet(node, root = undefined) {
@@ -1343,6 +1343,12 @@ export function normalizeColors(element) {
                 "style",
                 node.getAttribute("style").replace(rgb, blendColors(rgb, node))
             );
+        }
+    }
+    for (const node of element.querySelectorAll('[style*="color("]')) {
+        const colorFnMatch = node.getAttribute('style').match(/color\([^)]+\)/g) || [];
+        for (const colorFn of colorFnMatch) {
+            node.setAttribute('style', node.getAttribute('style').replace(colorFn, colorFnToHex(colorFn, node)));
         }
     }
 }
