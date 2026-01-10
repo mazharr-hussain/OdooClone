@@ -42,8 +42,8 @@ class QuotationDocumentController(Controller):
                 })
                 # pypdf will also catch malformed document
                 utils._ensure_document_not_encrypted(base64.b64decode(doc.datas))
-            except Exception as e:
-                logger.exception("Failed to upload document %s", ufile.filename)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Failed to upload document %s", ufile.filename, exc_info=True)
                 result = {'error': str(e)}
 
         return json.dumps(result)

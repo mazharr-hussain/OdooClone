@@ -15,7 +15,7 @@ export const fileUploadService = {
         return new window.XMLHttpRequest();
     },
 
-    start(env, { notificationService }) {
+    start(env, { notification: notificationService }) {
         const uploads = reactive({});
         let nextId = 1;
         const bus = new EventBus();
@@ -69,6 +69,22 @@ export const fileUploadService = {
             xhr.addEventListener("load", () => {
                 delete uploads[upload.id];
                 upload.state = "loaded";
+                if (xhr.readyState === 4 && xhr.status === 400) {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(xhr.responseText, "text/html");
+                    const pTag = doc.querySelector("p");
+                    const errorMessage =
+                        pTag?.textContent?.trim() ||
+                        _t("Unexpected error occurred while uploading.");
+                    notificationService.add(errorMessage, {
+                        type: "danger",
+                        title: _t("An error occurred while uploading %(fileName)s", {
+                            fileName: upload.title,
+                        }),
+                        sticky: true,
+                    });
+                    upload.state = "error";
+                }
                 bus.trigger("FILE_UPLOAD_LOADED", { upload });
             });
             // Error listener
