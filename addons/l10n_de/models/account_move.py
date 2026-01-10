@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+
 from odoo import models, api, fields
 
 class AccountMove(models.Model):
@@ -14,5 +16,7 @@ class AccountMove(models.Model):
     def _post(self, soft=True):
         for move in self:
             if move.country_code == 'DE' and move.is_sale_document() and not move.delivery_date:
-                move.delivery_date = move.invoice_date or fields.Date.context_today(self)
+                is_manual_rate = move.invoice_currency_rate != move._get_expected_currency_rate_at(move.create_date.date())
+                with self.env.protecting([self._fields['invoice_currency_rate']], move) if is_manual_rate else nullcontext():
+                    move.delivery_date = move.invoice_date or fields.Date.context_today(self)
         return super()._post(soft)
