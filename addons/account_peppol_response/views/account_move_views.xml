@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_peppol_response_view_move_form" model="ir.ui.view">
+        <field name="name">account.peppol.response.view.move.form</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account_peppol.account_peppol_view_move_form"/>
+        <field name="arch" type="xml">
+            <header position="inside">
+                <button name="action_cancel_peppol_documents"
+                        type="object"
+                        class="btn btn-secondary"
+                        string="Cancel PEPPOL"
+                        invisible="peppol_move_state != 'to_send' or state == 'draft'"/>
+            </header>
+
+            <xpath expr="//div[@name='peppol_div']" position="inside">
+                <field name="peppol_blr_status"/>
+            </xpath>
+            <xpath expr="//div[@name='peppol_div']" position="attributes">
+                <attribute name="invisible">0</attribute><!-- remove="move_type in ('in_invoice', 'in_refund')" separator="or"-->
+            </xpath>
+            <xpath expr="//label[@for='peppol_move_state']" position="attributes">
+                <attribute name="invisible">0</attribute><!-- remove="move_type in ('in_invoice', 'in_refund')" separator="or"-->
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button class="oe_stat_button" type="object" name="action_open_peppol_reponses" invisible="not peppol_response_ids" groups="base.group_no_one">
+                    <div class="o_stat_info">
+                        <span class="o_stat_text">Peppol Responses</span>
+                    </div>
+                </button>
+            </xpath>
+            <xpath expr="//page[@name='other_info']" position="before">
+                 <page id="peppol_tab" string="Peppol" name="peppol_tab"
+                        invisible="not peppol_message_uuid">
+                    <group string="Peppol info"
+                            name="accounting_info_group"
+                            invisible="move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund')">
+                        <field name="peppol_blr_status"/>
+                        <field name="peppol_move_state"/>
+                        <div>
+                            <label for="peppol_blr_status" string="Response Status:"/>
+                            <button name="action_open_peppol_reponses" type="object" class="oe_link oe_inline">
+                                <field name="peppol_blr_status"/>
+                            </button>
+                        </div>
+                        <div>
+                            <button
+                                name="action_peppol_send_approval_response" type="object" string="Approve"
+                                invisible="not peppol_can_send_response" class="btn btn-primary"/>
+                            <button 
+                                name="action_peppol_open_rejection_wizard" type="object" string="Reject"
+                                invisible="not peppol_can_send_response" class="btn btn-secondary"/>
+                        </div>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

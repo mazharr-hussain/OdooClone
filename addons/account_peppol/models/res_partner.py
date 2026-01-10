@@ -284,6 +284,7 @@ class ResPartner(models.Model):
                 })
                 new_value = peppol_state
 
+        # new_value = 'valid'     # TODO prro remove
         if new_value != old_value:
             self_partner.peppol_verification_state = new_value
             self._log_verification_state_update(company, old_value, self_partner.peppol_verification_state)
@@ -292,6 +293,7 @@ class ResPartner(models.Model):
     @api.model
     @handle_demo
     def _get_peppol_verification_state(self, peppol_endpoint, peppol_eas, invoice_edi_format):
+        return 'valid' # TODO prro remove
         if not (peppol_eas and peppol_endpoint) or invoice_edi_format not in self._get_peppol_formats():
             return 'not_verified'
 

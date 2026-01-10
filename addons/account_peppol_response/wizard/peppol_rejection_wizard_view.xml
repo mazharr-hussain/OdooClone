@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_peppol_rejection_wizard_view_form" model="ir.ui.view">
+        <field name="name">account.peppol.rejection.wizard.view.form</field>
+        <field name="model">account.peppol.rejection.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Reject Peppol Document">
+                <group>
+                    <group string="Reasons">
+                        <field
+                            nolabel="1"
+                            name="clarification_ids" 
+                            domain="[('list_identifier', '=', 'OPStatusReason')]"
+                            required="1"
+                            widget="many2many_checkboxes"/>
+                    </group>
+                    <group string="Actions to suggest">
+                        <field
+                            nolabel="1"
+                            name="clarification_ids"
+                            domain="[('list_identifier', '=', 'OPStatusAction')]"
+                            widget="many2many_checkboxes"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="button_send" string="Send Rejection" type="object" class="btn-primary" data-hotkey="q"/>
+                    <button name="button_cancel" string="Cancel" class="btn-secondary" special="cancel" data-hotkey="z"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
