@@ -79,6 +79,11 @@ export class TranslationPlugin extends Plugin {
         start_edition_handlers: withSequence(5, () => {
             this.prepareTranslation();
         }),
+        editor_enabled_handlers: () => {
+            if (!browser.localStorage.getItem(localStorageNoDialogKey)) {
+                this.dialogService.add(TranslatorInfoDialog);
+            }
+        },
         system_classes: ["o_editable_attribute"],
         before_insert_processors: withSequence(20, (container) => {
             makeContentsInline(container);
@@ -119,10 +124,6 @@ export class TranslationPlugin extends Plugin {
                     ev.preventDefault();
                 }
             });
-        }
-
-        if (!browser.localStorage.getItem(localStorageNoDialogKey)) {
-            this.dialogService.add(TranslatorInfoDialog);
         }
 
         const showNotification = (ev) => {

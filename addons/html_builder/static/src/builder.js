@@ -28,6 +28,8 @@ import { getHtmlStyle } from "@html_editor/utils/formatting";
  * @typedef {(() => void)[]} on_mobile_preview_clicked
  * @typedef {(() => void)[]} trigger_dom_updated
  * @typedef {{ Component: Component; props: object; }[]} lower_panel_entries
+ * @typedef {(() => void)[]} editor_enabled_handlers called just after the class
+ * `editor_enable` is set on the body (called from `onMounted` of the builder)
  */
 
 export class Builder extends Component {
@@ -224,6 +226,7 @@ export class Builder extends Component {
 
         onMounted(() => {
             this.editor.document.body.classList.add("editor_enable");
+            this.editor.dispatchTo("editor_enabled_handlers");
             setBuilderCSSVariables(getHtmlStyle(this.editor.document));
             // TODO: onload editor
             this.updateInvisibleEls();
