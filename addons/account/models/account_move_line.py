@@ -1595,6 +1595,8 @@ class AccountMoveLine(models.Model):
              moves._sync_dynamic_lines(move_container),\
              self._sync_invoice(container):
             lines = super().create([self._sanitize_vals(vals) for vals in vals_list])
+            if self.env.context.get('import_file', False):
+                moves._correct_exchange_rate_rounding_error()
             exit_stack.enter_context(self.env.protecting([protected for vals, line in zip(vals_list, lines) for protected in self.env['account.move']._get_protected_vals(vals, line)]))
             container['records'] = lines
 

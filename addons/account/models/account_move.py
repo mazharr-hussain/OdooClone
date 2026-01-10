@@ -4068,6 +4068,38 @@ class AccountMove(models.Model):
             move._find_and_set_purchase_orders(references, move.partner_id.id, move.amount_total, timeout=timeout)
         return self
 
+    def _correct_exchange_rate_rounding_error(self):
+        for move in self:
+            if move.line_ids.currency_id == move.company_currency_id:
+                continue
+            if len(move.line_ids.currency_id.ids) != 1:
+                continue
+            if move.line_ids.currency_id.is_zero(sum(line.amount_currency for line in move.line_ids)):
+                # entry is balanced in the foreign currency but not balanced in company current currency.
+                # let's create a balancing move line
+                residual_amount = move.company_currency_id.round(sum(line.balance for line in move.line_ids))
+                if move.line_ids.currency_id.is_zero(residual_amount):
+                    continue
+                if residual_amount > 0:
+                    balancing_account_id = move.company_id.income_currency_exchange_account_id
+                    credit_amount = abs(residual_amount)
+                    debit_amount = 0.0
+                elif residual_amount < 0:
+                    balancing_account_id = move.company_id.expense_currency_exchange_account_id
+                    credit_amount = 0.0
+                    debit_amount = abs(residual_amount)
+
+                balancing_line_vals = {
+                    'name': 'Exchange Rate Rounding Difference',
+                    'move_id': move.id,
+                    'account_id': balancing_account_id.id,
+                    'debit': debit_amount,
+                    'credit': credit_amount,
+                    'amount_currency': 0.0,
+                    'currency_id': move.line_ids.currency_id.id,
+                }
+                move.line_ids += self.env['account.move.line'].create(balancing_line_vals)
+
     # -------------------------------------------------------------------------
     # PUBLIC ACTIONS
     # -------------------------------------------------------------------------
