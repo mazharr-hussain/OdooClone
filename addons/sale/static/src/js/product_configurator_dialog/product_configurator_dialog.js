@@ -421,6 +421,7 @@ export class ProductConfiguratorDialog extends Component {
         if (!this.isPossibleConfiguration()) return;
         // Create the products with dynamic attributes
         for (const product of this.state.products) {
+            await this._setQuantity(product.product_tmpl_id, product.quantity);
             if (
                 !product.id &&
                 product.attribute_lines.some(ptal => ptal.create_variant === "dynamic")
