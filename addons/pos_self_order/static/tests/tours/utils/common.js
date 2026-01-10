@@ -164,3 +164,11 @@ export function checkConfirmationString(timingPreset = false) {
             : `.confirmation-block h1:contains("We're preparing your order!")`,
     };
 }
+
+export function writeName(name) {
+    return {
+        content: "enter name in field",
+        trigger: "input[placeholder='Name']",
+        run: "edit " + name,
+    };
+}
