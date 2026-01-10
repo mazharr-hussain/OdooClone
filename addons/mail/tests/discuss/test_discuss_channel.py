@@ -225,6 +225,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                                     "active": True,
                                     "avatar_128_access_token": self.test_partner._get_avatar_128_access_token(),
                                     "email": "test_customer@example.com",
+                                    "employee_ids": [],
                                     "id": self.test_partner.id,
                                     "im_status": "offline",
                                     "im_status_access_token": self.test_partner._get_im_status_access_token(),
@@ -442,56 +443,60 @@ class TestChannelInternals(MailCommon, HttpCase):
         member.seen_message_id = read_message
         self._reset_bus()
 
-        mark_as_read_notifs = [
-            {
-                "type": "mail.record/insert",
-                "payload": {
-                    "discuss.channel.member": [
-                        {
-                            "channel_id": chat.id,
-                            "id": member.id,
-                            "message_unread_counter": 0,
-                            "message_unread_counter_bus_id": 0,
-                            "new_message_separator": msg_1.id + 1,
-                            "partner_id": self.user_admin.partner_id.id,
-                        },
-                    ],
+        def get_mark_as_read_notifs(for_internal_user):
+            res = [
+                {
+                    "type": "mail.record/insert",
+                    "payload": {
+                        "discuss.channel.member": [
+                            {
+                                "channel_id": chat.id,
+                                "id": member.id,
+                                "message_unread_counter": 0,
+                                "message_unread_counter_bus_id": 0,
+                                "new_message_separator": msg_1.id + 1,
+                                "partner_id": self.user_admin.partner_id.id,
+                            },
+                        ],
+                    },
                 },
-            },
-            {
-                "type": "mail.record/insert",
-                "payload": {
-                    "discuss.channel.member": [
-                        {
-                            "id": member.id,
-                            "partner_id": self.user_admin.partner_id.id,
-                            "seen_message_id": msg_1.id,
-                            "channel_id": chat.id,
-                        },
-                    ],
-                    "res.partner": self._filter_partners_fields(
-                        {
-                            "avatar_128_access_token": self.user_admin.partner_id._get_avatar_128_access_token(),
-                            "id": self.user_admin.partner_id.id,
-                            "im_status": self.user_admin.im_status,
-                            "im_status_access_token": self.user_admin.partner_id._get_im_status_access_token(),
-                            "mention_token": self.user_admin.partner_id._get_mention_token(),
-                            "name": self.user_admin.partner_id.name,
-                            "write_date": fields.Datetime.to_string(
-                                self.user_admin.partner_id.write_date
-                            ),
-                        },
-                    ),
+                {
+                    "type": "mail.record/insert",
+                    "payload": {
+                        "discuss.channel.member": [
+                            {
+                                "id": member.id,
+                                "partner_id": self.user_admin.partner_id.id,
+                                "seen_message_id": msg_1.id,
+                                "channel_id": chat.id,
+                            },
+                        ],
+                        "res.partner": self._filter_partners_fields(
+                            {
+                                "avatar_128_access_token": self.user_admin.partner_id._get_avatar_128_access_token(),
+                                "id": self.user_admin.partner_id.id,
+                                "im_status": self.user_admin.im_status,
+                                "im_status_access_token": self.user_admin.partner_id._get_im_status_access_token(),
+                                "mention_token": self.user_admin.partner_id._get_mention_token(),
+                                "name": self.user_admin.partner_id.name,
+                                "write_date": fields.Datetime.to_string(
+                                    self.user_admin.partner_id.write_date
+                                ),
+                            },
+                        ),
+                    },
                 },
-            },
-        ]
+            ]
+            if for_internal_user and "hr.employee.location" in self.env:  # TODO: better handling of modularity
+                res[1]["payload"]["hr.employee"] = [{"id": 1, "leave_date_to": False, "work_location_type": False}]
+                res[1]["payload"]["res.users"] = [{"id": self.user_admin.id, "employee_ids": self.user_admin.employee_ids.ids}]
 
         with self.assertBus(
             [
                 (self.env.cr.dbname, "discuss.channel", chat.id),
                 (self.env.cr.dbname, "res.partner", self.user_admin.partner_id.id),
             ],
-            mark_as_read_notifs,
+            get_mark_as_read_notifs(for_internal_user=False),
         ):
             member._mark_as_read(msg_1.id)
         self._reset_bus()
@@ -500,7 +505,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                 (self.env.cr.dbname, "res.partner", self.user_admin.partner_id.id),
                 (self.env.cr.dbname, "res.partner", self.user_admin.partner_id.id),
             ],
-            mark_as_read_notifs
+            get_mark_as_read_notifs(for_internal_user=True),
         ):
             member._mark_as_read(msg_1.id)
 

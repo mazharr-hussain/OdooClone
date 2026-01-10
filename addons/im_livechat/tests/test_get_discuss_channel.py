@@ -165,6 +165,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
             self._filter_users_fields(
                 {"id": self.user_root.id, "employee_ids": [], "share": False},
                 {
+                    "employee_ids": [],
                     "id": test_user.id,
                     "is_admin": False,
                     "is_livechat_manager": False,
@@ -173,6 +174,7 @@ class TestGetDiscussChannel(TestImLivechatCommon, MailCommon):
                     "signature": ["markup", str(test_user.signature)],
                     "share": False,
                 },
+                {"id": operator.id, "employee_ids": []},
             ),
         )
         self.assertEqual(
