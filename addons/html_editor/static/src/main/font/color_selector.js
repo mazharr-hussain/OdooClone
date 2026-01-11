@@ -27,6 +27,7 @@ export class ColorSelector extends Component {
         enabledTabs: { type: Array, optional: true },
         cssVarColorPrefix: { type: String, optional: true },
         onClose: Function,
+        noDynamicThemeColors: { type: Boolean, optional: true },
     };
     static defaultProps = {
         cssVarColorPrefix: "",
@@ -70,6 +71,7 @@ export class ColorSelector extends Component {
                 colorPrefix: this.props.colorPrefix,
                 enabledTabs: this.props.enabledTabs,
                 cssVarColorPrefix: this.props.cssVarColorPrefix,
+                noDynamicThemeColors: this.props.noDynamicThemeColors,
             },
             {
                 env: this.__owl__.childEnv,

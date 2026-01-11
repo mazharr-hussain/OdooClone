@@ -16,6 +16,8 @@ export class ColorPickerSolidTab extends Component {
         cssVarColorPrefix: { type: String, optional: true },
         defaultColors: Array,
         defaultThemeColorVars: Array,
+        noDynamicThemeColors: { type: Boolean, optional: true },
+        rawThemeColors: { type: Array, optional: true },
         "*": { optional: true },
     };
 }

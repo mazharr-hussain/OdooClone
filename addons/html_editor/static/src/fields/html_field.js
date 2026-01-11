@@ -378,6 +378,11 @@ export const htmlField = {
                 options.cleanEmptyStructuralContainers
             );
         }
+        if ("noDynamicThemeColors" in options) {
+            editorConfig.noDynamicThemeColors = Boolean(
+                options.noDynamicThemeColors
+            );
+        }
         return {
             editorConfig,
             isCollaborative: options.collaborative,
