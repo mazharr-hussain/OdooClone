@@ -2,6 +2,19 @@ import { PosStore } from "@point_of_sale/app/services/pos_store";
 import { patch } from "@web/core/utils/patch";
 
 patch(PosStore.prototype, {
+    getOrder() {
+        const order = super.getOrder();
+        if (order) {
+            if (
+                ["kiosk", "mobile"].includes(order.source) &&
+                !order.online_payment_method_id &&
+                !Object.keys(order.last_order_preparation_change.lines).length
+            ) {
+                order.updateLastOrderChange();
+            }
+        }
+        return order;
+    },
     async getServerOrders() {
         if (this.session._self_ordering) {
             await this.data.loadServerOrders([
