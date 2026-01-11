@@ -903,7 +903,7 @@ export class PosData extends Reactive {
     }
 
     localDeleteCascade(record, removeFromServer = false) {
-        const recordModel = record.constructor.pythonModel;
+        const recordModel = record.model.name;
 
         const relationsToDelete = Object.values(this.relations[recordModel])
             .filter((rel) => this.opts.cascadeDeleteModels.includes(rel.relation))
@@ -911,9 +911,9 @@ export class PosData extends Reactive {
         const recordsToDelete = relationsToDelete.flatMap((relation) => record[relation]);
 
         // Delete all children records before main record
-        this.indexedDB.delete(recordModel, [record.uuid]);
+        this.indexedDB?.delete(recordModel, [record.uuid]);
         for (const item of recordsToDelete) {
-            this.indexedDB.delete(item.model.name, [item.uuid]);
+            this.indexedDB?.delete(item.model.name, [item.uuid]);
             item.delete({ silent: !removeFromServer });
         }
 
