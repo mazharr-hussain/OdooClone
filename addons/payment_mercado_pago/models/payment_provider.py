@@ -283,12 +283,10 @@ class PaymentProvider(models.Model):
         ):
             return self.mercado_pago_access_token
         else:
-            proxy_payload = self._prepare_json_rpc_payload(
-                {
+            proxy_payload = {
                     'refresh_token': self.mercado_pago_refresh_token,
                     'account_country_code': self.mercado_pago_account_country_id.code.lower(),
                 }
-            )
             response_content = self._send_api_request(
                 'POST',
                 '/refresh_access_token',
@@ -308,16 +306,3 @@ class PaymentProvider(models.Model):
             })
             return self.mercado_pago_access_token
 
-    def _parse_response_content(self, response, *, is_proxy_request=False, **kwargs):
-        """Override of `payment` to parse the response content."""
-        if self.code != 'mercado_pago' or not is_proxy_request:
-            return super()._parse_response_content(
-                response, is_proxy_request=is_proxy_request, **kwargs
-            )
-        return self._parse_proxy_response(response)
-
-    def _parse_response_error(self, response):
-        """Override of `payment` to parse the error message."""
-        if self.code != 'mercado_pago':
-            return super()._parse_response_error(response)
-        return response.json().get('message', '')
