@@ -123,9 +123,11 @@ export class BackgroundImageOptionPlugin extends Plugin {
             el.classList.add("oe_img_bg", "o_bg_img_center", "o_bg_img_origin_border_box");
         } else {
             const editingElement = this.getResource("get_target_element_providers")[0](el);
+            const value = editingElement.querySelector(":scope > .o_we_bg_filter")?.style
+                .backgroundImage;
             this.dependencies.builderActions
                 .getAction("selectFilterColor")
-                .apply({ editingElement });
+                .apply({ editingElement, value });
             el.classList.remove(
                 "oe_img_bg",
                 "o_bg_img_center",
