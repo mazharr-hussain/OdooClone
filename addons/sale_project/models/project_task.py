@@ -165,6 +165,9 @@ class ProjectTask(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         tasks = super().create(vals_list)
+        subtasks = tasks.filtered('parent_id')
+        if subtasks:
+            subtasks._compute_sale_line()
         sol_ids = {
             vals['sale_line_id']
             for vals in vals_list
