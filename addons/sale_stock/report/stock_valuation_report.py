@@ -18,12 +18,14 @@ class StockValuationReport(models.AbstractModel):
             domain += [('product_id.categ_id', '=', product_category.id)]
         if date:
             domain += [('order_id.date_order', '<=', date)]
-        sale_order_lines = self.env['sale.order.line'].search(domain)
-        sale_orders = sale_order_lines.order_id
+        groups = self.env['sale.order.line']._read_group(
+            domain=domain,
+            groupby=['order_id'],
+            aggregates=['id:recordset']
+        )
         not_invoiced_delivered_lines = []
         total = 0
-        for order in sale_orders:
-            order_lines = sale_order_lines.filtered(lambda sol: sol.order_id == order)
+        for order, order_lines in groups:
             value = 0
             for order_line in order_lines:
                 confirmed_invoice_lines = order_line.invoice_lines.filtered(
