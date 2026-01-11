@@ -43,6 +43,13 @@ class PosSelfOrderController(http.Controller):
         order['fiscal_position_id'] = preset_id.fiscal_position_id.id if preset_id else pos_config.default_fiscal_position_id.id
         order['pricelist_id'] = preset_id.pricelist_id.id if preset_id else pos_config.pricelist_id.id
         order['self_ordering_table_id'] = table.id if table else False
+        if (
+            table
+            and pos_config.self_ordering_pay_after == 'meal'
+            and preset_id
+            and preset_id.service_at == 'table'
+        ):
+            order['table_id'] = table.id
 
         results = pos_config.env['pos.order'].sudo().with_company(pos_config.company_id.id).sync_from_ui([order])
         line_ids = pos_config.env['pos.order.line'].browse([line['id'] for line in results['pos.order.line']])
