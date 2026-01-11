@@ -885,3 +885,15 @@ class TestMultistepManufacturingWarehouse(TestMrpCommon):
         mo.action_confirm()
         self.assertEqual(mo.state, 'confirmed')
         self.assertEqual(lovely_product.with_context(location_id=self.warehouse_1.lot_stock_id.id).virtual_available, 3.0)
+
+    def test_manufacture_to_resupply_disables_product_selectable_route(self):
+        """Disabling Manufacture to Resupply should make the Manufacturing
+        route non-selectable on products and unlink the warehouse.
+        """
+        manufacture_route = self.warehouse.manufacture_pull_id.route_id
+        manufacture_route.product_selectable = True
+        self.assertTrue(manufacture_route.product_selectable)
+
+        self.warehouse.manufacture_to_resupply = False
+        self.assertFalse(manufacture_route.product_selectable)
+        self.assertNotIn(self.warehouse, manufacture_route.warehouse_ids)

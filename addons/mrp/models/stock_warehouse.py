@@ -58,6 +58,7 @@ class StockWarehouse(models.Model):
             if warehouse.manufacture_to_resupply:
                 manufacture_route.warehouse_ids = [Command.link(warehouse.id)]
             else:
+                manufacture_route.product_selectable = False
                 manufacture_route.warehouse_ids = [Command.unlink(warehouse.id)]
 
     def _create_or_update_route(self):
