@@ -393,7 +393,7 @@
                         </group>
                         <t name="action_content" invisible="not model_id">
                             <field name="allowed_states" invisible="1"/> <!-- Used to filter state using selection_badge_with_filter -->
-                            <div class="d-flex flex-column">
+                            <div class="d-flex flex-column pb-2">
                                 <label for="state"/>
                                 <field name="state" widget="selection_badge_with_filter" options="{'size': 'sm', 'allowed_selection_field': 'allowed_states'}"/>
                             </div>
