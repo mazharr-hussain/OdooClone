@@ -18,7 +18,8 @@ class UserInputSession(http.Controller):
     def _fetch_from_token(self, survey_token):
         """ Check that given survey_token matches a survey 'access_token'.
         Unlike the regular survey controller, user trying to access the survey must have full access rights! """
-        return request.env['survey.survey'].search([('access_token', '=', survey_token)])
+        survey = self.env.user.sudo()._verify_access_token(survey_token, 'access-survey', sudo_record=False)
+        return survey if survey else request.env['survey.survey']
 
     def _fetch_start_url_from_session_code(self, session_code):
         """ Matches a survey against a passed session_code, and checks if it is valid.

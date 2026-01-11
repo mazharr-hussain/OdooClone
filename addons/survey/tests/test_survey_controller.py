@@ -84,7 +84,8 @@ class TestSurveyController(common.TestSurveyCommon, HttpCase):
                     page0, _ = self.env['survey.question'].create(pages)
 
                 response = self._access_start(survey)
-                user_input = self.env['survey.user_input'].search([('access_token', '=', response.url.split('/')[-1])])
+                access_token = response.url.split('/')[-1]
+                user_input = self.env.user._verify_access_token(access_token, 'access-survey-input')
                 answer_token = user_input.access_token
 
                 r = self._access_page(survey, answer_token)
