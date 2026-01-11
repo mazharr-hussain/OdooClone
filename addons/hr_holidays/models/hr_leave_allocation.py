@@ -93,10 +93,10 @@ class HrLeaveAllocation(models.Model):
     last_executed_carryover_date = fields.Date(export_string_translation=False)
     # details
     approver_id = fields.Many2one(
-        'hr.employee', string='First Approval', readonly=True, copy=False,
+        'hr.employee', string='First Approver', readonly=True, copy=False,
         help='This area is automatically filled by the user who validates the allocation')
     second_approver_id = fields.Many2one(
-        'hr.employee', string='Second Approval', readonly=True, copy=False,
+        'hr.employee', string='Second Approver', readonly=True, copy=False,
         help='This area is automatically filled by the user who validates the allocation with second level (If time off type need second validation)')
     validation_type = fields.Selection(string='Validation Type', related='holiday_status_id.allocation_validation_type', readonly=True)
     can_approve = fields.Boolean('Can Approve', compute='_compute_can_approve')
@@ -128,6 +128,9 @@ class HrLeaveAllocation(models.Model):
     virtual_remaining_leaves = fields.Float(compute='_compute_leaves', string='Available Time Off')
     expiring_carryover_days = fields.Float("The number of carried over days that will expire on carried_over_days_expiration_date")
     carried_over_days_expiration_date = fields.Date("Carried over days expiration date")
+    first_approve_date = fields.Datetime('First Approval Date', readonly=True, copy=False)
+    second_approver_date = fields.Datetime('Second Approval Date', readonly=True, copy=False)
+
     _duration_check = models.Constraint(
         "CHECK( ( number_of_days > 0 AND allocation_type='regular') or (allocation_type != 'regular'))",
         'The duration must be greater than 0.',
@@ -843,7 +846,13 @@ class HrLeaveAllocation(models.Model):
             else:
                 raise UserError(_('Allocation must be "To Approve" in order to approve it.'))
 
-        allocation_to_approve.write({'state': 'validate1', 'approver_id': current_employee.id})
+        allocation_to_approve.write(
+            {
+                'state': 'validate1',
+                'approver_id': current_employee.id,
+                'first_approve_date': fields.Datetime.now(),
+            }
+        )
         allocation_to_validate._action_validate()
         self.activity_update()
         return True
@@ -854,19 +863,33 @@ class HrLeaveAllocation(models.Model):
         allocation_both = self.filtered(lambda allocation: allocation.validation_type == 'both')
         allocation_first_approve = allocation_both.filtered(lambda allocation: not allocation.approver_id)
         allocation_first_approve.write(
-            {'state': 'validate', 'approver_id': current_employee.id, 'second_approver_id': current_employee.id}
+            {
+                'state': 'validate',
+                'approver_id': current_employee.id,
+                'first_approve_date': fields.Datetime.now(),
+                'second_approver_id': current_employee.id,
+                'second_approver_date': fields.Datetime.now(),
+            }
         )
         (allocation_both - allocation_first_approve).write(
-            {'state': 'validate', 'second_approver_id': current_employee.id}
+            {
+                'state': 'validate',
+                'second_approver_id': current_employee.id,
+                'second_approver_date': fields.Datetime.now(),
+            }
         )
-        (self - allocation_both).write({'state': 'validate', 'approver_id': current_employee.id})
+        (self - allocation_both).write({'state': 'validate', 'approver_id': current_employee.id, 'first_approve_date': fields.Datetime.now()})
 
     def action_refuse(self):
         current_employee = self.env.user.employee_id
         if any(allocation.state not in ['confirm', 'validate', 'validate1'] for allocation in self):
             raise UserError(_('Allocation request must be confirmed, second approval or validated in order to refuse it.'))
 
-        self.write({'state': 'refuse', 'approver_id': current_employee.id})
+        self.write({
+                'state': 'refuse',
+                'approver_id': current_employee.id,
+                'first_approve_date': fields.Datetime.now(),
+            })
         self.activity_update()
         return True
 
