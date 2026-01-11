@@ -5,6 +5,7 @@ from datetime import timedelta
 import operator as py_operator
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 
 
 PY_OPERATORS = {
@@ -31,6 +32,8 @@ class ProductTemplate(models.Model):
     mrp_product_qty = fields.Float('Manufactured', digits='Product Unit',
         compute='_compute_mrp_product_qty', compute_sudo=False)
     is_kits = fields.Boolean(compute='_compute_is_kits', search='_search_is_kits')
+    used_in = fields.Many2one('product.template', search='_search_used_in',
+        help="Technical field used to get product templates whose BoMs use the searched template as a component.", store=False)
 
     def _compute_bom_count(self):
         for product in self:
@@ -53,6 +56,17 @@ class ProductTemplate(models.Model):
             [('company_id', 'in', [False] + self.env.companies.ids),
              ('type', '=', 'phantom'), ('active', '=', True)])
         return [('id', 'in', bom_tmpl_query.subselect('product_tmpl_id'))]
+
+    def _search_used_in(self, operator, value):
+        Bom = self.env['mrp.bom']
+        if tuple(value) == (False,):
+            bom_domain = Domain('bom_line_ids', '=' if operator == 'in' else '!=', False)
+        elif operator in Domain.NEGATIVE_OPERATORS:
+            boms_with_products = Bom._search([('bom_line_ids.product_tmpl_id', 'in', value)])
+            bom_domain = Domain('id', 'not in', boms_with_products)
+        else:
+            bom_domain = Domain('bom_line_ids.product_tmpl_id', 'in', value)
+        return [('id', 'in', Bom._search(bom_domain).subselect('product_tmpl_id'))]
 
     def _compute_show_qty_status_button(self):
         super()._compute_show_qty_status_button()
@@ -127,6 +141,8 @@ class ProductProduct(models.Model):
     mrp_product_qty = fields.Float('Manufactured', digits='Product Unit',
         compute='_compute_mrp_product_qty', compute_sudo=False)
     is_kits = fields.Boolean(compute="_compute_is_kits", search='_search_is_kits')
+    used_in = fields.Many2one('product.product', search='_search_used_in',
+        help="Technical field used to get products whose BoMs use the searched product as a component.", store=False)
 
     # Catalog related fields
     product_catalog_product_is_in_bom = fields.Boolean(
@@ -213,6 +229,25 @@ class ProductProduct(models.Model):
             ('id', 'in', [self.env.context.get('order_id', '')]),
         ]).move_raw_ids.product_id.ids
         return [('id', operator, product_ids)]
+
+    def _search_used_in(self, operator, value):
+        Bom = self.env['mrp.bom']
+        if tuple(value) == (False,):
+            bom_domain = Domain('bom_line_ids', '=' if operator == 'in' else '!=', False)
+        elif operator in Domain.NEGATIVE_OPERATORS:
+            boms_with_products = Bom._search([('bom_line_ids.product_id', 'in', value)])
+            bom_domain = Domain('id', 'not in', boms_with_products)
+        else:
+            bom_domain = Domain('bom_line_ids.product_id', 'in', value)
+
+        bom_query = Bom._search(bom_domain)
+        bom_product_query = Bom._search([('id', 'in', bom_query), ('product_id', '!=', False)])
+        bom_tmpl_query = Bom._search([('id', 'in', bom_query), ('product_id', '=', False)])
+
+        return [
+            '|', ('id', 'in', bom_product_query.subselect('product_id')),
+            ('product_tmpl_id', 'in', bom_tmpl_query.subselect('product_tmpl_id')),
+        ]
 
     def write(self, vals):
         if 'active' in vals:

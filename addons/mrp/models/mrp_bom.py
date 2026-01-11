@@ -797,6 +797,15 @@ class MrpBomLine(models.Model):
             'search_view_id': self.env.ref('product.product_document_search').ids
         }
 
+    def action_open_bom(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'mrp.bom',
+            'res_id': self.bom_id.id,
+            'views': [[self.env.ref('mrp.mrp_bom_form_view').id, 'form']],
+        }
+
     # -------------------------------------------------------------------------
     # CATALOG
     # -------------------------------------------------------------------------
