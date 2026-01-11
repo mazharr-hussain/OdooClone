@@ -1926,31 +1926,23 @@ export class PosStore extends WithLazyGetterTrap {
 
         if (this.config.printerCategories.size && !opts.byPassPrint) {
             try {
-                let reprint = false;
-                let orderChange = changesToOrder(
+                const orderChange = changesToOrder(
                     order,
                     this.config.printerCategories,
                     opts.cancelled
                 );
 
-                if (
-                    !orderChange.new.length &&
-                    !orderChange.cancelled.length &&
-                    !orderChange.noteUpdate.length &&
-                    !orderChange.internal_note &&
-                    !orderChange.general_customer_note &&
-                    order.uiState.lastPrint
-                ) {
-                    orderChange = order.uiState.lastPrint;
-                    reprint = true;
-                } else {
-                    order.uiState.lastPrint = orderChange;
-                }
+                const hasChanges =
+                    orderChange.new.length ||
+                    orderChange.cancelled.length ||
+                    orderChange.noteUpdate.length ||
+                    orderChange.internal_note ||
+                    orderChange.general_customer_note;
 
-                if (reprint && opts.orderDone) {
-                    return;
+                if (hasChanges) {
+                    order.uiState.lastPrint = orderChange;
+                    isPrinted = await this.printChanges(order, orderChange, false);
                 }
-                isPrinted = await this.printChanges(order, orderChange, reprint);
             } catch (e) {
                 logPosMessage(
                     "Store",
