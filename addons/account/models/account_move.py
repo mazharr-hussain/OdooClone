@@ -3968,6 +3968,18 @@ class AccountMove(models.Model):
                     "You cannot validate a document with an inactive currency: %s",
                     move.currency_id.name
                 ))
+            for line in move.line_ids:
+                if line.analytic_distribution:
+                    inactive_analytic_ids = self.env['account.analytic.account'].browse(
+                        int(aid)
+                        for key in line.analytic_distribution
+                        for aid in key.split(',')
+                    ).filtered(lambda a: not a.active)
+                    if inactive_analytic_ids:
+                        raise UserError(_(
+                            "You cannot post an entry with an archived analytic account: %s",
+                            inactive_analytic_ids.mapped('name'),
+                        ))
 
             if move.line_ids.account_id.filtered(lambda account: account.deprecated) and not self._context.get('skip_account_deprecation_check'):
                 raise UserError(_("A line of this move is using a deprecated account, you cannot post it."))
