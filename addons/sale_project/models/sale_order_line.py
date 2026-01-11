@@ -334,7 +334,7 @@ class SaleOrderLine(models.Model):
         return self.filtered(lambda sol: sol.is_service and sol.product_id.service_tracking == 'task_global_project')
 
     def _get_so_lines_new_project(self):
-        return self.filtered(lambda sol: sol.is_service and sol.product_id.service_tracking in ['project_only', 'task_in_project'])
+        return self.filtered(lambda sol: sol.is_service and sol.product_id.service_tracking in ['project_only', 'task_in_project'] and sol.product_uom_qty > 0)
 
     def _timesheet_service_generation(self):
         """ For service lines, create the task or the project. If already exists, it simply links

@@ -1891,3 +1891,21 @@ class TestSaleProject(TestSaleProjectCommon):
         })
         so.action_confirm()
         self.assertEqual(sol.task_id.allocated_hours, 10, "The allocated hours should be 10.")
+
+    def test_quotation_with_zero_unit_project_service(self):
+        """
+        Test checking that a project doesn't get created on order when ordering 0 units of the corresponding
+         product service.
+        """
+        so = self.env['sale.order'].create({'partner_id': self.partner.id})
+        self.env['sale.order.line'].create([{
+            'order_id': so.id,
+            'product_id': self.product_a.id,
+            'product_uom_qty': 1,
+        }, {
+            'order_id': so.id,
+            'product_id': self.product_order_service4.id,
+            'product_uom_qty': 0,
+        }])
+        so.action_confirm()
+        self.assertFalse(so.project_id)
