@@ -441,7 +441,6 @@ class AccountEdiXmlUbl_21Zatca(models.AbstractModel):
             for grouping_key, values in aggregated_tax_details.items()
             if grouping_key
         )
-        total_amount = base_line['tax_details']['total_excluded_currency'] + total_tax_amount
 
         line_node['cac:TaxTotal'] = {
             'cbc:TaxAmount': {
@@ -450,7 +449,7 @@ class AccountEdiXmlUbl_21Zatca(models.AbstractModel):
             },
             'cbc:RoundingAmount': {
                 # This should simply contain the net (base + tax) amount for the line.
-                '_text': self.format_float(total_amount, vals['currency_dp']),
+                '_text': self.format_float(vals['total_excluded_currency'] + total_tax_amount, vals['currency_dp']),
                 'currencyID': vals['currency_name'],
             },
             # No TaxSubtotal: BR-KSA-80: only downpayment lines should have a tax subtotal breakdown.
